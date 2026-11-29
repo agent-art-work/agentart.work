@@ -184,7 +184,7 @@ def check_served(origin, files, production, *, retry_initial_alias_404=False):
             "Unexpected Home alias redirect")
     print("- `/index.html` returned the no-store Home redirect")
     for route, (file, status) in routes.items():
-        start = monotonic() if production and route == "/create/" else None
+        start = monotonic() if production and route in {"/create/", "/agentart-ci-missing/"} else None
         headers, body = request(origin + route, status)
         require(headers.get("CF-Ray") and headers.get("Server", "").lower() == "cloudflare",
                 f"Missing Cloudflare provenance for {route}")

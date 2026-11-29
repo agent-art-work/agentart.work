@@ -217,40 +217,57 @@ class CloudflareReleaseTests(unittest.TestCase):
                 release.check_served(release.SITE, inventory, production=True)
             common["CF-Cache-Status"] = "DYNAMIC"
 
-        create_url = release.SITE + "/create/"
-        for cache_status, age, create_body in (
-            ("HIT", "60", b"older version"),
-            ("DYNAMIC", "", b"modified html"),
+        for route, file, expected_status, request_count, cache_status, age, altered_body in (
+            ("/create/", "create/index.html", 200, 5, "HIT", "60", b"older version"),
+            ("/create/", "create/index.html", 200, 5, "DYNAMIC", "", b"modified html"),
+            ("/agentart-ci-missing/", "404.html", 404, 7, "HIT", "60", b"older 404"),
+            ("/agentart-ci-missing/", "404.html", 404, 7, "DYNAMIC", "", b"modified 404"),
         ):
+            failed_url = release.SITE + route
+            times = [99, 100, 100.125] if expected_status == 404 else [100, 100.125]
+
             def respond_with_mismatch(url, status):
-                if url == create_url:
+                if url == failed_url:
                     return {**common, "CF-Cache-Status": cache_status, "Age": age,
                             "ETag": '"old"', "Content-Type": "text/html",
-                            "Set-Cookie": "private=fixture"}, create_body
+                            "Set-Cookie": "private=fixture"}, altered_body
                 return respond(url, status)
 
-            with (self.subTest(cache_status=cache_status),
+            with (self.subTest(route=route, cache_status=cache_status),
                   patch.object(release, "request", side_effect=respond_with_mismatch) as read,
-                  patch.object(release, "monotonic", side_effect=[100, 100.125]),
-                  self.assertRaisesRegex(ValueError, "Served bytes differ for /create/:") as failure):
+                  patch.object(release, "monotonic", side_effect=times),
+                  self.assertRaisesRegex(ValueError, f"Served bytes differ for {route}:") as failure):
                 release.check_served(release.SITE, inventory, production=True)
-            self.assertEqual(read.call_count, 5)
-            self.assertEqual(read.call_args, call(create_url, 200))
+            self.assertEqual(read.call_count, request_count)
+            self.assertEqual(read.call_args, call(failed_url, expected_status))
             message = str(failure.exception)
             evidence = json.loads(message.split(": ", 1)[1])
-            self.assertEqual(evidence["url"], create_url)
-            self.assertEqual(evidence["status"], 200)
+            self.assertEqual(evidence["url"], failed_url)
+            self.assertEqual(evidence["status"], expected_status)
             self.assertRegex(evidence["observed_at"], r"\d{4}-\d\d-\d\dT.*\+00:00$")
             self.assertEqual(evidence["elapsed_ms"], 125)
-            self.assertEqual(evidence["expected_sha256"], inventory["create/index.html"])
-            self.assertEqual(evidence["actual_sha256"], hashlib.sha256(create_body).hexdigest())
-            self.assertEqual(evidence["actual_bytes"], len(create_body))
+            self.assertEqual(evidence["expected_sha256"], inventory[file])
+            self.assertEqual(evidence["actual_sha256"], hashlib.sha256(altered_body).hexdigest())
+            self.assertEqual(evidence["actual_bytes"], len(altered_body))
             self.assertEqual(evidence["headers"]["CF-Cache-Status"], cache_status)
             self.assertEqual(evidence["headers"]["CF-Ray"], common["CF-Ray"])
             self.assertEqual(evidence["headers"]["Age"], age)
             self.assertEqual(evidence["headers"]["ETag"], '"old"')
             self.assertNotIn("Set-Cookie", evidence["headers"])
-            self.assertNotIn(create_body.decode(), message)
+            self.assertNotIn(altered_body.decode(), message)
+
+        missing_route = "/agentart-ci-missing/"
+
+        def respond_from_immutable(url, status):
+            if url.endswith(missing_route):
+                return common, b"modified immutable 404"
+            return respond(url.replace(self.fixture_origin, release.SITE, 1), status)
+
+        with (patch.object(release, "request", side_effect=respond_from_immutable) as read,
+              self.assertRaisesRegex(ValueError, f"^Served bytes differ for {missing_route}$")):
+            release.check_served(self.fixture_origin, inventory, production=False)
+        self.assertEqual(read.call_count, 7)
+        self.assertEqual(read.call_args, call(self.fixture_origin + missing_route, 404))
 
         url = self.fixture_origin + "/index.html"
         with HTTPError(url, 404, "", self.cloudflare, None) as response:

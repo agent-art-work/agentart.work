@@ -75,6 +75,53 @@ before(() => {
   assert.equal(build.status, 0, `site build failed:\n${build.stdout}\n${build.stderr}`);
 });
 
+test('canonical pages advertise their own content-addressed 1200 × 630 PNG share card', () => {
+  const excluded = new Set(['404.html', 'lab/index.html', 'lessons/index.html',
+    'studies/index.html', 'manifesto/index.html']);
+  const output = path.join(root, '_site');
+  const images = new Set();
+  for (const page of readdirSync(output, { recursive: true }).filter(file => file.endsWith('.html'))) {
+    const html = read(`_site/${page}`);
+    const head = one(html, 'head').inner;
+    const meta = key => [...head.matchAll(/<meta\b([^>]*)>/g)].map(tag => attributes(tag[1]))
+      .filter(attrs => attrs.name === key || attrs.property === key).map(attrs => attrs.content);
+    if (excluded.has(page)) {
+      assert.deepEqual(meta('twitter:card'), [], page);
+      assert.deepEqual(meta('og:image'), [], page);
+      continue;
+    }
+    assert.deepEqual(meta('twitter:card'), ['summary_large_image'], page);
+    const title = text(one(html, 'h1').inner);
+    assert.deepEqual(meta('og:title'), [title], page);
+    assert.deepEqual(meta('og:image:alt'), [title], page);
+    assert.deepEqual(meta('twitter:image:alt'), [title], page);
+    const [description, ...duplicates] = meta('og:description');
+    assert.ok(description?.trim() && !duplicates.length, page);
+    assert.deepEqual(meta('twitter:title'), [title], page);
+    assert.deepEqual(meta('twitter:description'), [description], page);
+    const canonical = `https://agentart.work/${page.replace(/(^|\/)index\.html$/, '$1')}`;
+    assert.deepEqual(meta('og:url'), [canonical], page);
+    const links = [...head.matchAll(/<link\b([^>]*)>/g)].map(tag => attributes(tag[1]));
+    assert.deepEqual(links.filter(link => link.rel === 'canonical').map(link => link.href), [canonical], page);
+    const [image] = meta('og:image');
+    const filename = image?.match(/^https:\/\/agentart\.work\/assets\/share-cards\/([a-f0-9]{64}\.png)$/)?.[1];
+    assert.ok(filename, page);
+    assert.deepEqual(meta('og:image'), [image], page);
+    assert.deepEqual(meta('twitter:image'), [image], page);
+    assert.deepEqual(meta('og:image:width'), ['1200'], page);
+    assert.deepEqual(meta('og:image:height'), ['630'], page);
+    assert.ok(!images.has(filename), `${page} reused another page's image`);
+    images.add(filename);
+    const bytes = readFileSync(path.join(output, 'assets/share-cards', filename));
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', page);
+    assert.equal(bytes.readUInt32BE(16), 1200, page);
+    assert.equal(bytes.readUInt32BE(20), 630, page);
+    assert.equal(createHash('sha256').update(bytes).digest('hex') + '.png', filename, page);
+    assert.ok(bytes.length < 5_000_000, page);
+  }
+  assert.deepEqual(images, new Set(readdirSync(path.join(output, 'assets/share-cards'))));
+});
+
 const productionAnalyticsEnv = {
   CI: 'true', GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'agent-art-work/agentart.work',
   GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push',

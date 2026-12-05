@@ -13,6 +13,7 @@ import { copyRetainedSdk } from './retained-sdk.mjs';
 import { writeReadingAssets } from './reading-assets.mjs';
 import { writeCreationAssets } from './create-assets.mjs';
 import { analyticsBuildConfig, omitPublicAnalyticsAssets } from './analytics-assets.mjs';
+import { writeShareCards } from './share-cards.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sdkRoot = path.dirname(createRequire(import.meta.url).resolve('@agent-art/protocol'));
@@ -261,4 +262,7 @@ for (const [source, route] of routes) {
 write('404.html', shell('Page not found', heading('404 / A missing page', 'This page is not here.', 'Use the site navigation or return home.') + `<p><a class="button" href="${url('index.html')}">Go to home</a></p>`));
 write('style-demo/index.html', renderStyleDemo({ basePath: base, slogan, agentPrompt, studies, documentCount: agentDocuments.index.documents.length }));
 write('icon-demo/index.html', shell('Icon studies', renderIconConcepts(url), 'Three icon concepts for Agent Art Work: Off grid, Shared stroke and Open form.', null, ['assets/icon-demo.css']));
+const cardPages = [...routes.values(), 'blog/index.html', 'style-demo/index.html', 'icon-demo/index.html'];
+await writeShareCards(output, cardPages, base);
+console.log(`Generated ${cardPages.length} page-specific X share cards.`);
 console.log(`Built ${routes.size + 8} pages from ${studies.length} study records; base path ${base || '/'}.`);

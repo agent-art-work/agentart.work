@@ -14,5 +14,8 @@
     "@agent-art/protocol": "file:vendor/agent-art-protocol-0.1.5-alpha.2.tgz",
     "github-slugger": "2.0.0",
     "markdown-it": "15.0.2"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }

@@ -37,6 +37,7 @@ PUBLIC_CURRENT_SDK = {
     ("index.mjs", "clients.mjs", "reading.mjs", "reading-ui.mjs", "reading.css", "LICENSE")
 }
 PUBLIC_FONT_ASSETS = {Path("assets/fonts/pt-mono/PTM55FT.ttf"), Path("assets/fonts/pt-mono/OFL.txt")}
+SHARE_CARD_PATH = re.compile(r"assets/share-cards/[a-f0-9]{64}\.png")
 PRIVATE_FOLDERS = {"private", "local", "tmp", "node_modules", "__pycache__"}
 
 
@@ -200,7 +201,10 @@ def check_site(root, base):
                     and relative not in PUBLIC_CURRENT_SDK | retained_files):
                 errors.append(f"unlisted SDK output file: {relative}")
                 continue
-            if name.startswith(".") or (path.suffix not in PUBLIC_TYPES and relative not in agent_files and relative not in PUBLIC_SCRIPTS and relative not in (PUBLIC_FONT_ASSETS | PUBLIC_SDK_NOTICES | retained_files | reading_files | creation_files | analytics_files)):
+            public = (path.suffix in PUBLIC_TYPES or SHARE_CARD_PATH.fullmatch(relative.as_posix())
+                      or relative in (agent_files | PUBLIC_SCRIPTS | PUBLIC_FONT_ASSETS | PUBLIC_SDK_NOTICES
+                                      | retained_files | reading_files | creation_files | analytics_files))
+            if name.startswith(".") or not public:
                 errors.append(f"non-public output file: {relative}")
                 continue
             files.append(path)

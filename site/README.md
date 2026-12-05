@@ -265,6 +265,7 @@ Requires Node.js 22+ and Python 3.10+ for the offline checks:
 
 ```sh
 npm ci --ignore-scripts
+npx --no-install playwright install --only-shell chromium
 npm test
 npm run build
 npm run check:site
@@ -283,6 +284,16 @@ Open `http://127.0.0.1:8080`. To check a project-path deployment explicitly,
 run the build and checks with `SITE_BASE_PATH=/agentart.work`; restore the default
 root build before publishing. Generated `_site/` and `node_modules/` are ignored and
 excluded from the source packaging scan; the site checker validates the output.
+
+The build captures a 1200 × 630 light-mode PNG of the title and opening text of
+each canonical page, using its rendered styles and bundled fonts. Redirects
+and the 404 page have no card. The HTML points social crawlers to the canonical
+page and the content-addressed image on `https://agentart.work`. The renderer
+uses only local build files and blocks page scripts. The pinned Chromium
+renderer runs in both hosted build checks. For local previews, you can set
+`SHARE_CARD_CHROME_EXECUTABLE` to an installed stable Chromium or Chrome
+binary. Browser and platform differences can affect image bytes, so use
+the hosted build's manifest for the later Cloudflare release pin.
 
 Rebuilding does not update an already-open preview. Reload the exact tab used
 for a handoff after rebuilding; reloading a separate Chrome tab does not update

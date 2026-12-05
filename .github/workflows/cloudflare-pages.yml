@@ -56,6 +56,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --only-shell chromium
       - name: Check and package the OFF site
         run: |
           set -euo pipefail

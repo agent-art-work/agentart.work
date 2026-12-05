@@ -131,6 +131,9 @@ Use Node.js 22+ and Python 3.10+. If dependencies are missing, install with
 [Pages workflow](.github/workflows/pages.yml), using the default root-path build
 for agentart.work (clear an inherited `SITE_BASE_PATH` override):
 
+After installing the npm dependencies, install the pinned share-card renderer
+with `npx --no-install playwright install --only-shell chromium`.
+
 ```sh
 python3 -B scripts/check.py
 python3 -B -m unittest discover -s tests

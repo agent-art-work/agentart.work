@@ -19,6 +19,15 @@ class CloudflareReleaseTests(unittest.TestCase):
     prior_id = "00000000-0000-4000-8000-000000000001"
     fixture_origin = "https://abcdabcd.agentart-work.pages.dev"
     cloudflare = {"Server": "cloudflare", "CF-Ray": "0123456789abcdef-SEA"}
+    token = "0" * 32
+    bindings = {**release.PILOT_MODES, release.BEACON_KEY: token}
+    home = (b'<script type="application/json" id="home-country-config">' + release.OFF_COUNTRY
+            + b'</script><script type="application/json" id="home-measurement-config">'
+            + release.OFF_CONFIG + b"</script>")
+    pilot_home = home.replace(release.OFF_COUNTRY, b'{"countryEligible":true}').replace(
+        release.OFF_CONFIG,
+        b'{"enabled":true,"siteToken":"' + token.encode() + b'","production":true,"policy":"home-native-v1"}',
+    )
 
     def setUp(self):
         self.project = {
@@ -27,6 +36,82 @@ class CloudflareReleaseTests(unittest.TestCase):
             "canonical_deployment": {"id": self.prior_id},
             "deployment_configs": {"preview": {}, "production": {}},
         }
+
+    def snapshot(self, deployment_id):
+        return {
+            "id": deployment_id, "project_name": release.PROJECT, "environment": "production",
+            "deployment_trigger": {"metadata": {"branch": "main", "commit_hash": "fixture"}},
+            "latest_stage": {"name": "deploy", "status": "success"},
+            "env_vars": {key: {"type": "plain_text", "value": value}
+                         for key, value in self.bindings.items()},
+        }
+
+    def test_production_preflight_carries_only_pinned_pilot_into_private_upload_config(self):
+        self.project["deployment_configs"]["production"] = {
+            "compatibility_date": "2026-01-01T00:00:00Z",
+            "compatibility_flags": ["url_standard"],
+        }
+        headers = {**self.cloudflare, "Cache-Control": "private, no-store, no-transform",
+                   "CDN-Cache-Control": "no-store", "CF-Cache-Status": "DYNAMIC"}
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(release, "pages_api", side_effect=[self.project, self.snapshot(self.prior_id)]) as api,
+              patch.object(release, "request", return_value=(headers, self.pilot_home)) as read):
+            directory = Path(tmp)
+            self.assertEqual(release.preflight_release("production", "main", self.prior_id, directory),
+                             self.prior_id)
+            config = directory / "wrangler.json"
+            self.assertEqual(config.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(config.read_text()), {
+                "name": "agentart-work", "pages_build_output_dir": "./_site", "send_metrics": False,
+                "compatibility_date": "2026-01-01", "compatibility_flags": ["url_standard"],
+                "env": {"production": {"vars": self.bindings}},
+            })
+            self.assertEqual(api.call_args_list, [call(), call(f"/deployments/{self.prior_id}")])
+            read.assert_called_once_with(release.SITE + "/")
+
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(release, "pages_api", return_value=self.project) as api,
+              patch.object(release, "request") as read):
+            directory = Path(tmp)
+            self.assertEqual(release.preflight_release("preview", "ci-12-1", "", directory), self.prior_id)
+            with self.assertRaisesRegex(ValueError, "approved rollback ID"):
+                release.preflight_release("production", "main", "wrong-id", directory)
+            self.assertEqual(api.call_args_list, [call(), call()])
+            read.assert_not_called()
+            self.assertFalse((directory / "wrangler.json").exists())
+
+    def test_preflight_refuses_a_wrong_or_unreadable_snapshot_and_an_ineligible_runner(self):
+        settings = {"compatibility_date": "2026-01-01"}
+        self.project["deployment_configs"]["production"] = settings
+        for overrides, message in (
+            ({"id": "another-id"}, "exact deployment ID"),
+            ({"latest_stage": {"name": "deploy", "status": "failure"}}, "successful Production"),
+            ({"env_vars": {}}, "four Home pilot bindings"),
+            ({"env_vars": {**self.snapshot(self.prior_id)["env_vars"],
+                           release.BEACON_KEY: {"type": "secret_text"}}}, "plain-text bindings"),
+            ({"env_vars": {**self.snapshot(self.prior_id)["env_vars"],
+                           release.BEACON_KEY: {"type": "plain_text", "value": "fixture"}}}, "approved policy"),
+            ({"build_config": {"web_analytics_token": "fixture"}}, "Analytics injection"),
+        ):
+            with (self.subTest(message=message), tempfile.TemporaryDirectory() as tmp,
+                  patch.object(release, "pages_api",
+                               side_effect=[self.project, {**self.snapshot(self.prior_id), **overrides}]),
+                  patch.object(release, "request") as read,
+                  self.assertRaisesRegex(ValueError, message)):
+                release.preflight_release("production", "main", self.prior_id, Path(tmp))
+            read.assert_not_called()
+        for changed in ({"env_vars": {"FOREIGN": {}}}, {"services": {"FOREIGN": {}}},
+                        {"always_use_latest_compatibility_date": True}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                release.pilot_config({**settings, **changed}, self.bindings)
+        headers = {**self.cloudflare, "Cache-Control": "private, no-store, no-transform",
+                   "CDN-Cache-Control": "no-store", "CF-Cache-Status": "DYNAMIC"}
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(release, "pages_api", side_effect=[self.project, self.snapshot(self.prior_id)]),
+              patch.object(release, "request", return_value=(headers, self.home))):
+            with self.assertRaisesRegex(ValueError, "approved Home pilot"):
+                release.preflight_release("production", "main", self.prior_id, Path(tmp))
+            self.assertFalse((Path(tmp) / "wrangler.json").exists())
 
     def test_project_preflight_rejects_wrong_target_and_enabled_measurement(self):
         self.assertEqual(release.verify_project(self.project, "preview", "ci-12-1"), self.prior_id)
@@ -172,28 +257,54 @@ class CloudflareReleaseTests(unittest.TestCase):
             deployed = {"id": deployment_id, "environment": target, "deployment_trigger": {
                 "metadata": {"branch": branch, "commit_hash": args.commit},
             }}
+            if target == "production":
+                deployed = self.snapshot(deployment_id)
             active = deployment_id if target == "production" else self.prior_id
             project = {**self.project, "canonical_deployment": {"id": active}}
             files = {}
-            with (self.subTest(target=target),
+            with (self.subTest(target=target), tempfile.TemporaryDirectory() as tmp,
                   patch.object(release, "pages_api", side_effect=[deployed, project]),
                   patch.object(release, "check_served") as check):
+                args.directory = Path(tmp)
+                (args.directory / "wrangler.json").write_text(json.dumps(
+                    {"env": {"production": {"vars": self.bindings}}},
+                ))
                 release.verify_deployment(args, files)
 
             expected = [call(self.fixture_origin, files, production=False,
                              retry_initial_alias_404=target == "production")]
             if target == "production":
-                expected.append(call(release.SITE, files, production=True))
+                expected.append(call(release.SITE, files, production=True, pilot_token=self.token))
             self.assertEqual(check.call_args_list, expected)
+
+    def test_new_production_binding_drift_stops_before_served_checks(self):
+        deployment_id = "abcdabcd-0000-4000-8000-000000000002"
+        deployed = self.snapshot(deployment_id)
+        deployed["env_vars"][release.BEACON_KEY]["value"] = "1" * 32
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(release, "pages_api", return_value=deployed) as api,
+              patch.object(release, "check_served") as check):
+            directory = Path(tmp)
+            (directory / "wrangler.json").write_text(json.dumps(
+                {"env": {"production": {"vars": self.bindings}}},
+            ))
+            args = SimpleNamespace(
+                target="production", branch="main", deployment_environment="production",
+                deployment_id=deployment_id, deployment_url=self.fixture_origin, commit="fixture",
+                directory=directory,
+            )
+            with self.assertRaisesRegex(ValueError, "bindings differ from the pinned pilot"):
+                release.verify_deployment(args, {})
+            api.assert_called_once_with(f"/deployments/{deployment_id}")
+            check.assert_not_called()
 
     def test_served_version_requires_exact_bytes_and_off_cache_headers(self):
         common = {"CF-Ray": "fixture", "Server": "cloudflare",
                   "CDN-Cache-Control": "no-store", "CF-Cache-Status": "DYNAMIC",
                   "Cache-Control": "private, no-store, no-transform"}
-        home = release.OFF_CONFIG + b'{"countryEligible":false}'
         modules = [f"assets/agent-art-create.{64 * 'a'}.mjs",
                    f"assets/agent-art-create-work.{64 * 'b'}.mjs"]
-        data = {"index.html": home, "create/index.html": b"create", "404.html": b"missing",
+        data = {"index.html": self.home, "create/index.html": b"create", "404.html": b"missing",
                 "agent-index.json": b"{}", **dict.fromkeys(modules, b"work")}
         inventory = {name: hashlib.sha256(content).hexdigest() for name, content in data.items()}
 
@@ -216,6 +327,33 @@ class CloudflareReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cache status"):
                 release.check_served(release.SITE, inventory, production=True)
             common["CF-Cache-Status"] = "DYNAMIC"
+
+        def respond_with_pilot(url, status):
+            if url == release.SITE + "/":
+                return common, self.pilot_home
+            return respond(url, status)
+
+        with patch.object(release, "request", side_effect=respond_with_pilot) as read:
+            release.check_served(release.SITE, inventory, production=True, pilot_token=self.token)
+            self.assertEqual(read.call_count, 9)
+            with self.assertRaisesRegex(ValueError, "approved Home pilot"):
+                release.check_served(release.SITE, inventory, production=True, pilot_token="1" * 32)
+        for pilot_body in (self.home, self.pilot_home + self.pilot_home,
+                           self.pilot_home + b'<script data-cf-beacon></script>'):
+            with self.subTest(length=len(pilot_body)), self.assertRaises(ValueError):
+                release.normalize_pilot_home(pilot_body, self.token)
+        for route, altered, message in (
+            ("/", self.pilot_home + b"html changed", "Served bytes differ for /"),
+            ("/?ops_m72_off=1", self.pilot_home, "Served bytes differ for /"),
+        ):
+            def respond_with_leak(url, status):
+                if url == release.SITE + route:
+                    return common, altered
+                return respond_with_pilot(url, status)
+
+            with (self.subTest(route=route), patch.object(release, "request", side_effect=respond_with_leak),
+                  self.assertRaisesRegex(ValueError, message)):
+                release.check_served(release.SITE, inventory, production=True, pilot_token=self.token)
 
         for route, file, expected_status, request_count, cache_status, age, altered_body in (
             ("/create/", "create/index.html", 200, 5, "HIT", "60", b"older version"),

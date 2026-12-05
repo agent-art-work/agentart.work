@@ -12,7 +12,7 @@ on:
         options: [build, preview, production]
         default: build
       expected_production:
-        description: Current Cloudflare Production deployment ID (required for promotion)
+        description: Exact active Home pilot deployment and rollback ID (required for promotion)
         type: string
       expected_manifest_sha256:
         description: Reviewed OFF artifact manifest SHA-256 (required for Production)

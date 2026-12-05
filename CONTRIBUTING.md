@@ -167,12 +167,12 @@ PR head. If it changes, validate the new revision. Stop for blockers; passing
 checks alone is insufficient. This does not authorize contributors to merge,
 Protocol releases, unrelated deployments or redesigns without operator approval.
 
-The `Publish reading site` workflow checks PRs but does not deploy them or host
-PR previews. Merging to `main` triggers GitHub Pages publication. Approval or
-merge alone does not establish successful deployment: verify the live article,
-feed link and complete Agent download against the new index. Report failures
-separately; revert a bad publication through the reviewed path if necessary.
-Publication does not change ownership or licensing.
+The `GitHub Pages build` and `Cloudflare Pages build` checks validate pull
+requests. Publication uses the separately approved
+[Cloudflare release workflow](delivery/cloudflare-pages/RELEASE.md) after merge.
+After publication, verify the live article, feed link and complete Agent
+download against the new index. Report failures and use the reviewed recovery
+procedure when necessary. Publication does not change ownership or licensing.
 
 ### PR notifications for the maintainer
 

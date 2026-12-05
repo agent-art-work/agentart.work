@@ -492,10 +492,9 @@ checker's selection alongside the build routes. Tests include representation,
 malformed-input and integrity-failure cases; no Agent or product trial is run.
 
 For a deployment check, use ordinary permitted HTTP GET and HEAD for the index
-and downloads, then verify the actual response bytes against the index and local
-build. GitHub Pages controls response headers; do not infer MIME types, security
-headers or live compatibility from local source checks. An inconsistent cached
-index/document pair is a failure to report, not verified acquisition.
+and downloads. Verify response bytes against the index and local build. Check
+MIME types, security headers and compatibility on the deployed site. Report an
+inconsistent cached index/document pair as a verification failure.
 
 ## Publishing
 
@@ -512,13 +511,10 @@ serves the canonical domain and hosts release staging. Build from a reviewed
 commit, verify the packaged OFF artifact on an immutable Cloudflare Preview,
 then submit the same archive to Production under its release approval. See the
 [release and recovery runbook](../delivery/cloudflare-pages/RELEASE.md).
-The static GitHub Pages deployment remains the transition fallback.
 
-The existing [GitHub Pages workflow](../.github/workflows/pages.yml) builds and
-checks pull requests. A change to `main` also republishes the fallback from
-`_site/`. Account for that side effect when landing changes during the
-transition. Earlier GitHub-only DNS and domain settings are retained in the
-recovery record. Use the current OPS record before any routing change.
+The [static-site workflow](../.github/workflows/pages.yml) supplies the required
+`GitHub Pages build` pull-request check. GitHub Pages hosting is retired.
+Earlier GitHub Pages DNS and domain settings are preserved in the recovery record.
 
 Reading requires no client JavaScript, remote fonts, analytics, database or
 third-party runtime. The homepage loads the optional local SDK assets alongside

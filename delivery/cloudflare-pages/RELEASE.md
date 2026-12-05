@@ -11,41 +11,34 @@ protected Preview environment still requires a reviewer to release that job.
 Production requires a workflow dispatch on `main` and its own environment
 approval.
 
-## Verified baseline and pending release
+## Verified release and recovery baseline
 
-- The retained November 25 cutover serves collection-OFF Home and Create on
+- The November 25 cutover established collection-OFF Home and Create on
   Cloudflare. During the November 26 recovery rehearsal, OPS staged the
   marked OFF archive, uploaded the same archive to Production, and used
   native rollback to restore the original OFF deployment `35ec70af`.
   The original deployment, unchanged OFF settings and two canonical Home
   responses passed readback in about 2 minutes 32 seconds. The original-archive
   reupload path was prepared and unused.
-- OPS made zero settings changes in that rehearsal. It verifies version
-  restoration and the settings readback. The time and outcome of actual
-  settings restoration remain open. Keep the GitHub Pages fallback and its
-  recorded binding, certificates, DNS recovery records and workflow available.
-- The 101-file Create and Artwork SDK alpha.3 candidate is a separate OFF
-  archive. Its local review and failed archive-selection attempt supply
-  no Cloudflare Preview or Production receipt. The marked rehearsal's
-  Preview and timing apply to its own 99-file archive. Give the Create
-  candidate its own source pin and Preview checks before seeking Production
-  promotion. Preserve the current candidate and previous deployment records.
+- OPS made zero settings changes in that rehearsal. Combined version and
+  settings restoration still needs qualification.
+- The December 2 [Cloudflare release](https://github.com/agent-art-work/agentart.work/actions/runs/46828303363)
+  verified the 101-file OFF artifact on Preview and Production. Its canonical
+  checks included exact Home, Create and 404 responses. Preserve its archive
+  and the previous known-good deployment records.
 
 ## Release procedure
 
 1. **Pin the source.** Use a clean checkout of a reviewed Git commit in the
    source repository and the pinned lockfile. Record the commit, tree, build
-   commands, tool versions and checks. The current GitHub workflow publishes
-   the static fallback on `main`. During the transition, use a reviewed branch
-   commit if publishing from `main` would update the fallback outside the
-   approved scope. Pull request checks and canonical release approvals have
-   separate effects.
+   commands, tool versions and checks. GitHub pull-request checks verify the
+   source before merge. A separate approval controls release to Cloudflare.
 2. **Build and retain the OFF artifact.** Run the repository checks and produce
    a root-path static build. Run `node scripts/build-cloudflare-pages.mjs`
    from the checkout. Submit only `local/cloudflare-pages/_site/`, keeping
    `_worker.js`, `_routes.json` and `_headers` at the archive root. Record the
    artifact manifest hash, entry count and per-file SHA-256 manifest. Preserve the
-   separate collector-free static output available for GitHub recovery.
+   separate collector-free static output for recovery.
    Check the packager's OFF guard, private browser exclusion, reading assets
    and absence of local fixtures, capture material and credentials.
 3. **Verify staging.** With the release's Preview approval, confirm the
@@ -98,7 +91,7 @@ any reuse or retry. A succeeded upload with failed readback may already be
 serving. Use the recorded rollback ID and the approved recovery procedure
 when recovery is needed.
 
-## Recovery and fallback transition
+## Recovery and hosting retirement
 
 Use the exact prior successful Production deployment for a native version
 rollback. Track the deployment snapshot, project defaults, separately scoped
@@ -117,19 +110,15 @@ rehearsal with inert values. Verify the test deployment's settings snapshot
 and time cleanup of the Preview project settings, then compare the existing
 and test deployment snapshots and OFF readbacks. Scope that exercise
 separately from any Production settings-restoration rehearsal. Preview
-results inform Production recovery planning. Retiring the fallback requires
-OPS acceptance of an end-to-end Cloudflare rehearsal that restores both the
-known-good release and the collection-OFF settings, including effective
-post-restore readback. Record any timing target against the full accepted
-sequence. The three-minute combined target remains unmeasured.
+results inform Production recovery planning. An end-to-end rehearsal should
+verify restoration of both the known-good release and the collection-OFF
+settings. Measure the full sequence through the effective OFF readback.
 
-After OPS verifies that gate and the operator approves the transition change,
-remove routine GitHub Pages publication from the workflow while retaining
-source review and offline build checks. Keep the known-good archive, manifest
-and recovery instructions in the approved retention location. Confirm none of
-the remaining workflow triggers publishes a site. DNS, domain bindings and
-hosting decommissioning have separate approvals. Keeping a second provider
-after transition requires an explicit recovery objective.
+The operator approved retiring GitHub Pages hosting on December 5 while
+combined restoration remained unqualified. The `GitHub Pages build` job
+continues as a required pull-request check. Retain the last verified static
+archive, manifest and recovery instructions alongside the Cloudflare release
+archive. A future DNS, domain binding or recovery change has its own approval.
 
 Collection remains OFF. These procedures describe future scoped approvals for
 uploads, production changes, rollback exercises, DNS and browser or SDK

@@ -122,6 +122,16 @@ test('canonical pages advertise their own content-addressed 1200 × 630 PNG shar
   assert.deepEqual(images, new Set(readdirSync(path.join(output, 'assets/share-cards'))));
 });
 
+test('the historical design study keeps its reviewed share card', () => {
+  const filename = '69cd84d5281bcf582efebfa8c0d75ffa1db55cc5f7911056eb5756327f893d37.png';
+  const expected = `https://agentart.work/assets/share-cards/${filename}`;
+  const html = read('_site/style-demo/index.html');
+  assert.ok(html.includes(`<meta property="og:image" content="${expected}">`));
+  assert.ok(html.includes(`<meta name="twitter:image" content="${expected}">`));
+  const card = readFileSync(path.join(root, '_site/assets/share-cards', filename));
+  assert.equal(createHash('sha256').update(card).digest('hex') + '.png', filename);
+});
+
 const productionAnalyticsEnv = {
   CI: 'true', GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'agent-art-work/agentart.work',
   GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push',

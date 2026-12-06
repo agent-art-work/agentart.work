@@ -21,8 +21,9 @@ PILOT_MODES = {
 }
 BEACON_KEY = "AGENTART_HOME_BEACON_TOKEN"
 ACTIVATION_KEYS = PILOT_MODES.keys() | {BEACON_KEY}
+PILOT_PROJECT_BASELINE = "pilot-project-baseline.json"
 RUNTIME_OVERRIDES = (
-    "env_vars", "ai_bindings", "analytics_engine_datasets", "browsers", "d1_databases",
+    "ai_bindings", "analytics_engine_datasets", "browsers", "d1_databases",
     "durable_object_namespaces", "hyperdrive_bindings", "kv_namespaces", "limits",
     "mtls_certificates", "placement", "queue_producers", "r2_buckets", "services",
     "vectorize_bindings",
@@ -91,16 +92,21 @@ def verify_artifact(directory, expected_hash):
     return actual
 
 
-def request(url, expected_status=200, token=None, *, timeout=REQUEST_TIMEOUT):
+def request(url, expected_status=200, token=None, *, timeout=REQUEST_TIMEOUT, patch=None):
     headers = {
         "Accept-Encoding": "identity",
         "User-Agent": "AgentArtWork-ReleaseVerifier/1.0",
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    body = None
+    if patch is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(patch).encode()
     opener = build_opener(NoRedirect())
     try:
-        response = opener.open(Request(url, headers=headers), timeout=timeout)
+        response = opener.open(Request(url, headers=headers, data=body,
+                                       method="PATCH" if body is not None else "GET"), timeout=timeout)
     except HTTPError as error:
         if error.code != expected_status:
             error.close()
@@ -113,13 +119,14 @@ def request(url, expected_status=200, token=None, *, timeout=REQUEST_TIMEOUT):
         return response.headers, data
 
 
-def pages_api(suffix=""):
+def pages_api(suffix="", *, patch=None):
     token = os.environ.get("CLOUDFLARE_API_TOKEN")
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     require(token and re.fullmatch(r"[0-9a-f]{32}", account),
             "Configure the scoped Cloudflare token and account ID in this GitHub environment")
     url = f"https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/{PROJECT}{suffix}"
-    _, data = request(url, token=token)
+    require(patch is None or not suffix, "The cleanup may update only project defaults")
+    _, data = request(url, token=token, patch=patch)
     response = json.loads(data)
     require(response.get("success") is True and isinstance(response.get("result"), dict),
             "Cloudflare Pages API did not return a successful record")
@@ -132,14 +139,18 @@ def check_injection(build_config, label):
             f"Cloudflare Web Analytics injection configured in {label}")
 
 
-def check_off(settings, build_config, label, *, allow_deleted_keys=False):
+def environment_variables(settings, label):
     variables = settings.get("env_vars")
     require(variables is None or isinstance(variables, dict),
             f"Invalid environment variables in {label}")
-    variables = variables or {}
+    return variables or {}
+
+
+def check_off(settings, build_config, label):
+    variables = environment_variables(settings, label)
     activation_keys = ACTIVATION_KEYS.intersection(variables)
-    bound_keys = {key for key in activation_keys if variables[key] is not None}
-    require(not (bound_keys if allow_deleted_keys else activation_keys),
+    # Cloudflare can retain null entries for deleted variables. They carry no binding.
+    require(all(variables[key] is None for key in activation_keys),
             f"Measurement activation keys found in {label}")
     check_injection(build_config, label)
     if activation_keys:
@@ -147,18 +158,29 @@ def check_off(settings, build_config, label, *, allow_deleted_keys=False):
               file=sys.stderr)
 
 
-def verify_project(project, target, branch):
+def project_settings(project, target):
+    configurations = project.get("deployment_configs")
+    require(isinstance(configurations, dict), "Invalid Pages deployment configurations")
+    settings = configurations.get(target)
+    require(isinstance(settings, dict), f"No Pages configuration for {target}")
+    return settings
+
+
+def project_target(project, target, branch):
     require(project.get("name") == PROJECT and project.get("subdomain") == PAGES_HOST
             and project.get("production_branch") == "main" and "agentart.work" in project.get("domains", []),
             "Unexpected Pages project, domain or production branch")
     require((target == "production" and branch == "main")
             or (target == "preview" and re.fullmatch(r"ci-[0-9]+-[0-9]+", branch)),
             "Unexpected release target or branch")
-    settings = (project.get("deployment_configs") or {}).get(target)
-    require(isinstance(settings, dict), f"No Pages configuration for {target}")
-    check_off(settings, project.get("build_config"), target, allow_deleted_keys=target == "preview")
     active = (project.get("canonical_deployment") or {}).get("id", "")
     require(isinstance(active, str) and UUID.fullmatch(active), "Cannot read the existing Production deployment ID")
+    return project_settings(project, target), active
+
+
+def verify_project(project, target, branch):
+    settings, active = project_target(project, target, branch)
+    check_off(settings, project.get("build_config"), target)
     return active
 
 
@@ -184,7 +206,9 @@ def pilot_bindings(deployment, expected_id):
 
 
 def pilot_config(settings, bindings):
-    require(not any(settings.get(key) for key in RUNTIME_OVERRIDES),
+    variables = environment_variables(settings, "production")
+    require(not any(key not in ACTIVATION_KEYS or value is not None for key, value in variables.items())
+            and not any(settings.get(key) for key in RUNTIME_OVERRIDES),
             "Production defaults contain runtime overrides that this release would replace")
     compatibility = settings.get("compatibility_date")
     flags = settings.get("compatibility_flags") or []
@@ -232,12 +256,39 @@ def normalize_pilot_home(body, token):
     return body
 
 
+def project_defaults_digest(project):
+    configs = project["deployment_configs"]
+    stable = {key: project.get(key) for key in ("domains", "build_config", "source")}
+    stable["deployment_configs"] = dict(configs)
+    for target in ("production", "preview"):
+        settings = project_settings(project, target)
+        normalized = dict(settings)
+        variables = environment_variables(settings, target)
+        if target == "production":
+            # An upload updates the fingerprint of the Wrangler configuration it used.
+            normalized.pop("wrangler_config_hash", None)
+            variables = {key: value for key, value in variables.items() if key not in ACTIVATION_KEYS}
+        normalized["env_vars"] = variables
+        stable["deployment_configs"][target] = normalized
+    return sha256(json.dumps(stable, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def check_preview_defaults(project):
+    check_off(project_settings(project, "preview"), project.get("build_config"), "preview")
+
+
+def write_private_json(path, value):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+        json.dump(value, handle)
+
+
 def preflight_release(target, branch, expected_production, directory):
     project = pages_api()
     active = verify_project(project, target, branch)
     if target == "production":
         require(active == expected_production, "Production has moved from the approved rollback ID")
         require(directory is not None, "Production needs the verified release directory")
+        check_preview_defaults(project)
         bindings = pilot_bindings(pages_api(f"/deployments/{active}"), active)
         config = pilot_config(project["deployment_configs"]["production"], bindings)
         # Confirm this runner can see the eligible canonical response before Production moves.
@@ -246,10 +297,67 @@ def preflight_release(target, branch, expected_production, directory):
                 "Missing Cloudflare provenance for the current pilot Home response")
         check_home_headers(headers, canonical=True, route="/")
         normalize_pilot_home(body, bindings[BEACON_KEY])
-        path = directory / "wrangler.json"
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
-            json.dump(config, handle)
+        write_private_json(directory / PILOT_PROJECT_BASELINE, {
+            "prior_production": active, "defaults_sha256": project_defaults_digest(project),
+        })
+        write_private_json(directory / "wrangler.json", config)
     return active
+
+
+def approved_pilot_bindings(directory):
+    config = json.loads((directory / "wrangler.json").read_text())
+    return config.get("env", {}).get("production", {}).get("vars")
+
+
+def check_defaults_baseline(project, expected_digest):
+    check_preview_defaults(project)
+    require(project_defaults_digest(project) == expected_digest,
+            "Unrelated Pages settings changed during the upload; review the project defaults")
+
+
+def verify_active_pilot(active, prior, commit, expected_bindings):
+    snapshot = pages_api(f"/deployments/{active}")
+    bindings = pilot_bindings(snapshot, active)
+    require(bindings == expected_bindings, "Active Production bindings differ from the pinned pilot")
+    if active != prior:
+        metadata = snapshot["deployment_trigger"]["metadata"]
+        require(metadata.get("commit_hash") == commit, "Active Production commit does not match the upload")
+
+
+def reconcile_pilot_defaults(directory, prior, deployed_id, commit, upload_outcome):
+    require(upload_outcome in {"success", "failure", "cancelled"}, "Invalid Pages upload outcome")
+    baseline = json.loads((directory / PILOT_PROJECT_BASELINE).read_text())
+    require(UUID.fullmatch(prior) and baseline.get("prior_production") == prior,
+            "Production cleanup requires the pinned pre-upload deployment")
+    bindings = approved_pilot_bindings(directory)
+    project = pages_api()
+    settings, active = project_target(project, "production", "main")
+    require((active == deployed_id and active != prior)
+            or (upload_outcome != "success" and active == prior),
+            "Production changed without a matching upload receipt; review manually")
+    verify_active_pilot(active, prior, commit, bindings)
+    check_defaults_baseline(project, baseline["defaults_sha256"])
+
+    variables = environment_variables(settings, "production")
+    present = sorted(key for key in ACTIVATION_KEYS if variables.get(key) is not None)
+    if not present:
+        print("Production pilot settings are already scoped to its deployment.")
+        return
+    require(all(isinstance(variables[key], dict) and variables[key].get("type") == "plain_text"
+                and variables[key].get("value") == bindings[key] for key in present),
+            "Production defaults do not match the pinned pilot; review manually")
+    patch = {"deployment_configs": {"production": {"env_vars": dict.fromkeys(present)}}}
+    try:
+        pages_api(patch=patch)
+    except (OSError, ValueError):
+        print("The defaults update was not confirmed; checking the persisted settings once.", file=sys.stderr)
+
+    saved = pages_api()
+    require(verify_project(saved, "production", "main") == active,
+            "Production changed during the defaults cleanup; review manually")
+    check_defaults_baseline(saved, baseline["defaults_sha256"])
+    verify_active_pilot(active, prior, commit, bindings)
+    print("Verified clean Production defaults and preserved the active pilot bindings.")
 
 
 def read_home_redirect(origin, retry_initial_alias_404):
@@ -339,11 +447,10 @@ def verify_deployment(args, files):
             "Deployment does not match the approved branch and commit")
     if args.target == "production":
         bindings = pilot_bindings(deployed, args.deployment_id)
-        config = json.loads((args.directory / "wrangler.json").read_text())
-        require(bindings == config.get("env", {}).get("production", {}).get("vars"),
+        require(bindings == approved_pilot_bindings(args.directory),
                 "New Production bindings differ from the pinned pilot")
     else:
-        check_off(deployed, deployed.get("build_config"), "the deploy snapshot", allow_deleted_keys=True)
+        check_off(deployed, deployed.get("build_config"), "the deploy snapshot")
     expected_active = args.deployment_id if args.target == "production" else args.prior_production
     require(verify_project(pages_api(), args.target, args.branch) == expected_active,
             "Unexpected active Production deployment")
@@ -369,10 +476,19 @@ def main():
     for name in ("target", "branch", "expected_production"):
         preflight.add_argument(name)
     preflight.add_argument("--release-directory", type=Path)
+    reconcile = commands.add_parser("reconcile-pilot-defaults")
+    reconcile.add_argument("release_directory", type=Path)
+    reconcile.add_argument("prior_production")
+    reconcile.add_argument("deployment_id")
+    reconcile.add_argument("commit")
+    reconcile.add_argument("upload_outcome", choices=("success", "failure", "cancelled"))
     args = parser.parse_args()
     try:
         if args.command == "preflight":
             print(preflight_release(args.target, args.branch, args.expected_production, args.release_directory))
+        elif args.command == "reconcile-pilot-defaults":
+            reconcile_pilot_defaults(args.release_directory, args.prior_production, args.deployment_id,
+                                     args.commit, args.upload_outcome)
         else:
             files = verify_artifact(args.directory, args.manifest_sha256)
             if args.command == "verify":

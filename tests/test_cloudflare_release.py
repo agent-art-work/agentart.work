@@ -1,5 +1,6 @@
 """Offline checks for the release workflow's artifact and environment boundaries."""
 from contextlib import redirect_stderr
+from copy import deepcopy
 import hashlib
 from io import StringIO
 import json
@@ -17,6 +18,7 @@ import check_cloudflare_release as release
 
 class CloudflareReleaseTests(unittest.TestCase):
     prior_id = "00000000-0000-4000-8000-000000000001"
+    next_id = "abcdabcd-0000-4000-8000-000000000002"
     fixture_origin = "https://abcdabcd.agentart-work.pages.dev"
     cloudflare = {"Server": "cloudflare", "CF-Ray": "0123456789abcdef-SEA"}
     token = "0" * 32
@@ -66,6 +68,12 @@ class CloudflareReleaseTests(unittest.TestCase):
                 "compatibility_date": "2026-01-01", "compatibility_flags": ["url_standard"],
                 "env": {"production": {"vars": self.bindings}},
             })
+            baseline = directory / release.PILOT_PROJECT_BASELINE
+            self.assertEqual(baseline.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(baseline.read_text()), {
+                "prior_production": self.prior_id,
+                "defaults_sha256": release.project_defaults_digest(self.project),
+            })
             self.assertEqual(api.call_args_list, [call(), call(f"/deployments/{self.prior_id}")])
             read.assert_called_once_with(release.SITE + "/")
 
@@ -79,6 +87,7 @@ class CloudflareReleaseTests(unittest.TestCase):
             self.assertEqual(api.call_args_list, [call(), call()])
             read.assert_not_called()
             self.assertFalse((directory / "wrangler.json").exists())
+            self.assertFalse((directory / release.PILOT_PROJECT_BASELINE).exists())
 
     def test_preflight_refuses_a_wrong_or_unreadable_snapshot_and_an_ineligible_runner(self):
         settings = {"compatibility_date": "2026-01-01"}
@@ -127,25 +136,107 @@ class CloudflareReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Analytics injection"):
             release.verify_project(self.project, "preview", "ci-12-1")
 
-    def test_preview_accepts_only_null_entries_left_by_cloudflare_variable_deletion(self):
+    def test_project_defaults_accept_only_null_entries_left_by_cloudflare_variable_deletion(self):
         deleted = dict.fromkeys(release.ACTIVATION_KEYS)
-        self.project["deployment_configs"]["preview"]["env_vars"] = deleted.copy()
-        self.assertEqual(release.verify_project(self.project, "preview", "ci-12-1"), self.prior_id)
-        self.project["deployment_configs"]["production"]["env_vars"] = deleted.copy()
-        with self.assertRaisesRegex(ValueError, "activation keys"):
-            release.verify_project(self.project, "production", "main")
-
         key = "AGENTART_HOME_MEASUREMENT_MODE"
-        for value in ({"type": "plain_text", "value": ""}, {"type": "secret_text"}, False, ""):
-            with self.subTest(value=value):
-                self.project["deployment_configs"]["preview"]["env_vars"] = {**deleted, key: value}
-                with self.assertRaisesRegex(ValueError, "activation keys"):
-                    release.verify_project(self.project, "preview", "ci-12-1")
+        for target, branch in (("preview", "ci-12-1"), ("production", "main")):
+            settings = self.project["deployment_configs"][target]
+            settings["env_vars"] = deleted.copy()
+            self.assertEqual(release.verify_project(self.project, target, branch), self.prior_id)
+            for value in ({"type": "plain_text", "value": ""}, {"type": "secret_text"}, False, ""):
+                with self.subTest(target=target, value=value), self.assertRaisesRegex(ValueError, "activation keys"):
+                    settings["env_vars"] = {**deleted, key: value}
+                    release.verify_project(self.project, target, branch)
         with self.assertRaisesRegex(ValueError, "Invalid environment variables"):
-            release.check_off({"env_vars": []}, None, "preview", allow_deleted_keys=True)
+            release.check_off({"env_vars": []}, None, "preview")
         with self.assertRaisesRegex(ValueError, "Analytics injection"):
-            release.check_off({"env_vars": deleted}, {"web_analytics_tag": "fixture"},
-                              "preview", allow_deleted_keys=True)
+            release.check_off({"env_vars": deleted}, {"web_analytics_tag": "fixture"}, "preview")
+
+    def prepare_defaults_cleanup(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        directory = Path(temporary.name)
+        self.project["deployment_configs"]["preview"]["env_vars"] = {
+            "UNRELATED_PREVIEW": {"type": "plain_text", "value": "fixture"},
+        }
+        self.project["deployment_configs"]["production"]["wrangler_config_hash"] = "old-config"
+        release.write_private_json(directory / release.PILOT_PROJECT_BASELINE, {
+            "prior_production": self.prior_id, "defaults_sha256": release.project_defaults_digest(self.project),
+        })
+        release.write_private_json(directory / "wrangler.json", {"env": {"production": {"vars": self.bindings}}})
+        staged = deepcopy(self.project)
+        staged["canonical_deployment"]["id"] = self.next_id
+        new = self.snapshot(self.next_id)
+        staged["deployment_configs"]["production"].update(
+            env_vars=deepcopy(new["env_vars"]), wrangler_config_hash="new-config",
+        )
+        restored = deepcopy(staged)
+        restored["deployment_configs"]["production"]["env_vars"] = dict.fromkeys(release.ACTIVATION_KEYS)
+        return directory, staged, restored, new
+
+    def test_reconciles_exact_copied_defaults_and_rechecks_unchanged_snapshot(self):
+        directory, staged, restored, snapshot = self.prepare_defaults_cleanup()
+        patch_body = {"deployment_configs": {"production": {"env_vars": dict.fromkeys(release.ACTIVATION_KEYS)}}}
+        with patch.object(release, "pages_api", side_effect=[staged, snapshot, {}, restored, snapshot]) as api:
+            release.reconcile_pilot_defaults(directory, self.prior_id, self.next_id, "fixture", "success")
+        self.assertEqual(api.call_args_list, [call(), call(f"/deployments/{self.next_id}"),
+                                             call(patch=patch_body), call(), call(f"/deployments/{self.next_id}")])
+
+    def test_cleanup_skips_write_when_no_defaults_were_copied(self):
+        directory, _, restored, snapshot = self.prepare_defaults_cleanup()
+        with patch.object(release, "pages_api", side_effect=[restored, snapshot]) as api:
+            release.reconcile_pilot_defaults(directory, self.prior_id, self.next_id, "fixture", "success")
+        self.assertEqual(api.call_args_list, [call(), call(f"/deployments/{self.next_id}")])
+
+    def test_cleanup_handles_failed_upload_with_pinned_prior_still_active(self):
+        directory, staged, restored, _ = self.prepare_defaults_cleanup()
+        for project in (staged, restored):
+            project["canonical_deployment"]["id"] = self.prior_id
+        snapshot = self.snapshot(self.prior_id)
+        with patch.object(release, "pages_api", side_effect=[staged, snapshot, {}, restored, snapshot]) as api:
+            release.reconcile_pilot_defaults(directory, self.prior_id, "", "fixture", "failure")
+        self.assertEqual(api.call_args_list[1], call(f"/deployments/{self.prior_id}"))
+        self.assertEqual(sum("patch" in request.kwargs for request in api.call_args_list), 1)
+
+    def test_cleanup_refuses_unconfirmed_deployment_or_unexpected_settings(self):
+        directory, staged, _, snapshot = self.prepare_defaults_cleanup()
+        changed = deepcopy(staged)
+        changed["deployment_configs"]["preview"]["limits"] = {"cpu_ms": 25}
+        mismatch = deepcopy(staged)
+        mismatch["deployment_configs"]["production"]["env_vars"][release.BEACON_KEY]["value"] = "1" * 32
+        other_commit = deepcopy(snapshot)
+        other_commit["deployment_trigger"]["metadata"]["commit_hash"] = "foreign"
+        for receipt, values, message in (
+            ("", [staged], "matching upload receipt"),
+            (self.next_id, [changed, snapshot], "Unrelated Pages settings"),
+            (self.next_id, [mismatch, snapshot], "defaults do not match"),
+            (self.next_id, [staged, other_commit], "commit does not match"),
+        ):
+            with (self.subTest(message=message), patch.object(release, "pages_api", side_effect=values) as api,
+                  self.assertRaisesRegex(ValueError, message)):
+                release.reconcile_pilot_defaults(directory, self.prior_id, receipt, "fixture", "success")
+            self.assertTrue(all("patch" not in request.kwargs for request in api.call_args_list))
+
+    def test_ambiguous_cleanup_response_is_never_retried_and_requires_fresh_readback(self):
+        directory, staged, restored, snapshot = self.prepare_defaults_cleanup()
+        for saved, succeeds in ((restored, True), (staged, False)):
+            with (self.subTest(succeeds=succeeds), redirect_stderr(StringIO()),
+                  patch.object(release, "pages_api",
+                               side_effect=[staged, snapshot, TimeoutError(), saved, snapshot]) as api):
+                if succeeds:
+                    release.reconcile_pilot_defaults(directory, self.prior_id, self.next_id, "fixture", "success")
+                else:
+                    with self.assertRaisesRegex(ValueError, "activation keys"):
+                        release.reconcile_pilot_defaults(directory, self.prior_id, self.next_id, "fixture", "success")
+                self.assertEqual(sum("patch" in request.kwargs for request in api.call_args_list), 1)
+
+    def test_cleanup_fails_if_deployment_changes_after_settings_write(self):
+        directory, staged, restored, snapshot = self.prepare_defaults_cleanup()
+        restored["canonical_deployment"]["id"] = self.prior_id
+        with (patch.object(release, "pages_api", side_effect=[staged, snapshot, {}, restored]) as api,
+              self.assertRaisesRegex(ValueError, "Production changed during")):
+            release.reconcile_pilot_defaults(directory, self.prior_id, self.next_id, "fixture", "success")
+        self.assertEqual(sum("patch" in request.kwargs for request in api.call_args_list), 1)
 
     def test_verified_artifact_rejects_manifest_file_and_inventory_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -186,6 +277,24 @@ class CloudflareReleaseTests(unittest.TestCase):
 
         request = open_request.call_args.args[0]
         self.assertEqual(request.get_header("User-agent"), "AgentArtWork-ReleaseVerifier/1.0")
+
+    def test_settings_patch_uses_only_the_pages_project_endpoint(self):
+        payload = {"deployment_configs": {"production": {"env_vars": {release.BEACON_KEY: None}}}}
+        with (patch.dict(release.os.environ, {"CLOUDFLARE_ACCOUNT_ID": "0" * 32,
+                                             "CLOUDFLARE_API_TOKEN": "fixture"}),
+              patch.object(release, "build_opener") as opener):
+            open_request = opener.return_value.open
+            response = open_request.return_value
+            response.status = 200
+            response.read.return_value = b'{"success":true,"result":{}}'
+            release.pages_api(patch=payload)
+            with self.assertRaisesRegex(ValueError, "only project defaults"):
+                release.pages_api(f"/deployments/{self.prior_id}", patch=payload)
+        open_request.assert_called_once()
+        request = open_request.call_args.args[0]
+        self.assertEqual(request.get_method(), "PATCH")
+        self.assertTrue(request.full_url.endswith("/pages/projects/agentart-work"))
+        self.assertEqual(json.loads(request.data), payload)
 
     def test_first_immutable_production_alias_rechecks_one_cloudflare_404(self):
         url = self.fixture_origin + "/index.html"

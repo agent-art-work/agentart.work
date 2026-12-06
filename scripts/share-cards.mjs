@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 const publicOrigin = 'https://agentart.work';
 const renderOrigin = 'https://share-card.local.invalid';
 const imageDirectory = 'assets/share-cards';
+const styleDemoCard = new URL('../site/share-cards/style-demo.png', import.meta.url);
 const viewport = { width: 800, height: 420 };
 const scale = 1.5;
 const contentTypes = {
@@ -123,7 +124,11 @@ export async function writeShareCards(output, files, basePath) {
           throw new Error(`Missing page resources: ${[...missingAssets].join(', ')}`);
         }
         const { title, description } = await frameOpening(page);
-        const bytes = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+        // Preserve the reviewed image for this historical design study. Its
+        // system fonts can rasterize differently on equivalent CI runners.
+        const bytes = file === 'style-demo/index.html'
+          ? await readFile(styleDemoCard)
+          : await page.screenshot({ animations: 'disabled', caret: 'hide' });
         const digest = createHash('sha256').update(bytes).digest('hex');
         const imageFile = `${imageDirectory}/${digest}.png`;
         await writeFile(path.join(output, imageFile), bytes);

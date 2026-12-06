@@ -17,6 +17,10 @@ on:
       expected_manifest_sha256:
         description: Reviewed OFF artifact manifest SHA-256 (required for Production)
         type: string
+      reconcile_pilot_defaults:
+        description: Authorize scoped Home pilot defaults cleanup after the Production upload
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +43,7 @@ jobs:
         env:
           EXPECTED_PRODUCTION: ${{ inputs.expected_production }}
           EXPECTED_MANIFEST_SHA256: ${{ inputs.expected_manifest_sha256 }}
+          RECONCILE_PILOT_DEFAULTS: ${{ inputs.reconcile_pilot_defaults }}
         run: |
           if [[ "$GITHUB_REF" != refs/heads/main || ! "$EXPECTED_PRODUCTION" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]; then
             echo 'Production requires main and the current Production deployment ID.' >&2
@@ -46,6 +51,10 @@ jobs:
           fi
           if [[ ! "$EXPECTED_MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
             echo 'Production requires the reviewed OFF manifest SHA-256 as 64 lowercase hexadecimal characters.' >&2
+            exit 1
+          fi
+          if [[ "$RECONCILE_PILOT_DEFAULTS" != true ]]; then
+            echo 'Production requires explicit approval for scoped Home pilot defaults cleanup.' >&2
             exit 1
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -126,3 +135,4 @@ jobs:
       artifact_name: ${{ needs.build.outputs.name }}
       manifest_sha256: ${{ needs.build.outputs.manifest_sha256 }}
       expected_production: ${{ inputs.expected_production }}
+      reconcile_pilot_defaults: ${{ inputs.reconcile_pilot_defaults }}

@@ -20,9 +20,6 @@ on:
         required: true
       expected_production:
         type: string
-      reconcile_pilot_defaults:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -32,7 +29,7 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/codex/cloudflare-pages-ci' && inputs.target == 'preview') ||
       (github.event_name == 'workflow_dispatch' &&
-       (inputs.target == 'preview' || (inputs.target == 'production' && github.ref == 'refs/heads/main' && inputs.reconcile_pilot_defaults)))
+       (inputs.target == 'preview' || (inputs.target == 'production' && github.ref == 'refs/heads/main')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: cloudflare-${{ inputs.target }}
@@ -52,18 +49,14 @@ jobs:
           path: local/ci-pages-release
       - name: Verify the exact release files
         run: python3 -B scripts/check_cloudflare_release.py artifact "$RELEASE_DIRECTORY" "$MANIFEST_SHA256"
-      - name: Check the Pages environment and prepare the pinned Production pilot
+      - name: Check the Pages environment and save the rollback ID
         id: preflight
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          active=$(python3 -B scripts/check_cloudflare_release.py preflight \
-            "$TARGET" "$RELEASE_BRANCH" "$EXPECTED_PRODUCTION" --release-directory "$RELEASE_DIRECTORY")
-          if [[ "$TARGET" == production ]]; then
-            python3 -B -c 'import json, sys; print("::add-mask::" + json.load(open(sys.argv[1]))["env"]["production"]["vars"]["AGENTART_HOME_BEACON_TOKEN"])' "$RELEASE_DIRECTORY/wrangler.json"
-          fi
+          active=$(python3 -B scripts/check_cloudflare_release.py preflight "$TARGET" "$RELEASE_BRANCH" "$EXPECTED_PRODUCTION")
           echo "active=$active" >> "$GITHUB_OUTPUT"
           printf 'Production before deploy: `%s`\n' "$active" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the verified artifact
@@ -75,21 +68,7 @@ jobs:
           wranglerVersion: '4.81.0'
           workingDirectory: local/ci-pages-release
           command: pages deploy _site --project-name=agentart-work --branch=${{ inputs.branch }} --commit-hash=${{ github.sha }} --commit-dirty=false --no-bundle
-      - name: Remove copied Home pilot settings from Production defaults
-        if: >-
-          always() && inputs.target == 'production' && inputs.reconcile_pilot_defaults &&
-          steps.preflight.outcome == 'success' &&
-          (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure' || steps.deploy.outcome == 'cancelled')
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          PRIOR_PRODUCTION: ${{ steps.preflight.outputs.active }}
-          DEPLOYMENT_ID: ${{ steps.deploy.outputs.pages-deployment-id }}
-          UPLOAD_OUTCOME: ${{ steps.deploy.outcome }}
-        run: |
-          python3 -B scripts/check_cloudflare_release.py reconcile-pilot-defaults "$RELEASE_DIRECTORY" \
-            "$PRIOR_PRODUCTION" "$DEPLOYMENT_ID" "$GITHUB_SHA" "$UPLOAD_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify the deployment, exact served files and expected Home policy
+      - name: Verify the deployment and its served OFF files
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -101,6 +80,3 @@ jobs:
           set -euo pipefail
           python3 -B scripts/check_cloudflare_release.py verify "$RELEASE_DIRECTORY" "$MANIFEST_SHA256" "$TARGET" "$RELEASE_BRANCH" \
             "$PRIOR_PRODUCTION" "$DEPLOYMENT_ID" "$DEPLOYMENT_URL" "$DEPLOYMENT_ENVIRONMENT" "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Remove the temporary pilot configuration
-        if: always() && inputs.target == 'production'
-        run: rm -f -- "$RELEASE_DIRECTORY/wrangler.json" "$RELEASE_DIRECTORY/pilot-project-baseline.json"

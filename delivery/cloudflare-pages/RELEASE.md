@@ -26,12 +26,6 @@ approval.
   verified the 101-file OFF artifact on Preview and Production. Its canonical
   checks included exact Home, Create and 404 responses. Preserve its archive
   and the previous known-good deployment records.
-- Use the exact Production deployment from the separately approved active
-  Home-only pilot as `expected_production` for the first pilot-preserving
-  release. Keep the full ID in the private release receipt. Reconfirm it is
-  active and eligible for native rollback at release time. For subsequent
-  releases, pin the then-active, verified pilot deployment. Cloudflare Pages
-  project defaults and the packaged artifact remain OFF.
 
 ## Release procedure
 
@@ -58,24 +52,13 @@ approval.
 4. **Promote the same bytes.** The Production job downloads the same build
    artifact and checks the exact manifest and every file before uploading.
    It starts only after Preview verification and Production environment
-   approval. Preflight requires the exact approved active Production ID,
-   OFF project defaults and its successful deployment snapshot with the four
-   approved Home bindings. The runner must see the approved ON configuration
-   on a normal canonical Home GET before upload. If its request is ineligible
-   or the snapshot is unreadable, stop before upload.
-   Wrangler takes the four existing values through a temporary Production-only
-   configuration beside `_site`. The configuration preserves the project's
-   fixed compatibility date and flags. New runtime overrides or incompatible
-   defaults require review before upload. The file is outside the artifact and
-   removed after the job. No project settings edit is part of this procedure.
-   Verify that the new deployment snapshot carries the same bindings. Preview,
-   the immutable Production origin and all canonical controls must still match
-   the pinned artifact exactly. Eligible canonical Home must have the approved
-   pilot values and match the artifact exactly after normalizing only the two
-   expected Worker changes. Keep the no-store and provenance checks.
-   The Production delivery path and response verification require separate
-   hosted qualification. Passing PR builds alone proves source and artifact
-   checks.
+   approval. Recheck the active successful OFF Production snapshot, OFF defaults
+   in both environments, and the approved recovery route. Leave Wrangler
+   configuration out of the upload directory. Record the new ID, its
+   successful OFF snapshot, and canonical HTTPS
+   readback. Compare the release's public bodies and key headers to its
+   manifest, including the exact OFF canonical Home with and without the
+   fixed query.
 5. **Keep only the required evidence.** Retain the source pin, archive and
    file manifest, Preview and Production IDs, readbacks, previous known-good
    Production ID and recovery instructions together. Keep provider identifiers,
@@ -96,8 +79,8 @@ approval.
 3. Once the workflow is available on GitHub's default branch, dispatch with
    `target=build` for a dry run or `target=preview` for the approved Preview
    delivery. With separate Production authorization, dispatch from `main`
-   with `target=production`, the pinned active pilot ID as
-   `expected_production`, and the reviewed OFF manifest digest as
+   with `target=production`, the active OFF deployment ID as
+   `expected_production`, and the reviewed OFF manifest SHA-256 as
    `expected_manifest_sha256`. That run stages its own build and waits for the
    Production approval.
    Confirm the Preview receipt and rollback ID before releasing the job.
@@ -113,23 +96,23 @@ when recovery is needed.
 
 ## Recovery and hosting retirement
 
-For a failed pilot-preserving release, use the exact prior successful pilot
-deployment for a native version rollback under the applicable recovery approval.
-Verify the restored ID, its pilot bindings, the eligible canonical Home
-response and the OFF query response. Check both for no-store headers and
-absence of native Web Analytics injection. A version rollback can restore the
-deployment while current project settings still persist. Read back affected
-settings and record the actual outcome. Restoring the retained OFF archive
-would change the effective collection state and requires separate approval.
+Use the exact prior successful Production deployment for a native version
+rollback. Track the deployment snapshot, project defaults, separately scoped
+bindings and project Web Analytics injection. A version rollback can restore
+the deployment while current project settings still persist. Account for each
+setting that affected the release and verify the effective OFF result. Confirm
+the active version and applicable settings, then verify the pinned canonical
+Home and query bodies, public no-store headers, OFF markers and absence of
+analytics injection. Use the paired HTTPS receipts to establish the end of the
+recovery. A separately authorized reupload of the exact retained OFF archive
+can restore content on a new ID if native return is unavailable. Record the
+actual method and settings outcome.
 
-The next recovery check for OPS review is the proposed isolated Preview
-rehearsal with inert values. Verify the test deployment's settings snapshot
-and time cleanup of the Preview project settings, then compare the existing
-and test deployment snapshots and OFF readbacks. Scope that exercise
-separately from any Production settings-restoration rehearsal. Preview
-results inform Production recovery planning. An end-to-end rehearsal should
-verify restoration of both the known-good release and the collection-OFF
-settings. Measure the full sequence through the effective OFF readback.
+The Home-only browser analytics pilot was retired on December 7 by
+returning to the byte-identical OFF deployment. Future releases use OFF
+snapshots and OFF project defaults. If pilot variables are still present
+in project defaults, clear them under a separately scoped settings action
+before uploading and verify that the active OFF deployment is unchanged.
 
 The operator approved retiring GitHub Pages hosting on December 5 while
 combined restoration remained unqualified. The `GitHub Pages build` job
@@ -137,6 +120,6 @@ continues as a required pull-request check. Retain the last verified static
 archive, manifest and recovery instructions alongside the Cloudflare release
 archive. A future DNS, domain binding or recovery change has its own approval.
 
-Keep the active Home-only pilot's approval and scope. Preview and Production
-uploads, rollback exercises, DNS and browser or SDK execution retain their
-separate approvals.
+Collection remains OFF. These procedures describe future scoped approvals for
+uploads, production changes, rollback exercises, DNS and browser or SDK
+execution.

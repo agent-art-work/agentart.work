@@ -147,7 +147,8 @@ class CloudflareReleaseTests(unittest.TestCase):
             response.headers = {"Location": "/"}
             response.read.return_value = b""
             opener.return_value.open.side_effect = [failed, response]
-            self.assertEqual(release.read_home_redirect(self.fixture_origin, True), {"Location": "/"})
+            readiness = release.HomeAliasReadiness(self.fixture_origin, True)
+            self.assertEqual(readiness.read("/index.html", 308), ({"Location": "/"}, b""))
 
         wait.assert_called_once_with(5)
         self.assertEqual([entry.args[0].full_url for entry in opener.return_value.open.call_args_list],
@@ -156,21 +157,23 @@ class CloudflareReleaseTests(unittest.TestCase):
         self.assertIn("CF-Ray 0123456789abcdef-SEA", log.getvalue())
 
     def test_alias_does_not_retry_other_status_unrecognized_edge_or_other_origins(self):
-        url = self.fixture_origin + "/index.html"
-        for enabled, status, headers in (
-            (True, 503, self.cloudflare),
-            (True, 404, {"Server": "cloudflare"}),
-            (True, 404, {**self.cloudflare, "Server": "other"}),
-            (False, 404, self.cloudflare),
+        for enabled, route, status, headers in (
+            (True, "/index.html", 503, self.cloudflare),
+            (True, "/index.html?ops_m72_off=1", 404, {"Server": "cloudflare"}),
+            (True, "/index.html?ops_m72_off=1", 404, {**self.cloudflare, "Server": "other"}),
+            (False, "/index.html?ops_m72_off=1", 404, self.cloudflare),
+            (True, "/?ops_m72_off=1", 404, self.cloudflare),
+            (True, "/index.html?other=1", 404, self.cloudflare),
         ):
+            url = self.fixture_origin + route
             with HTTPError(url, status, "", headers, None) as response:
                 failed = release.UnexpectedHTTPStatus(url, response)
-            with (self.subTest(enabled=enabled, status=status, headers=headers),
+            with (self.subTest(enabled=enabled, route=route, status=status, headers=headers),
                   patch.object(release, "request", side_effect=failed) as read,
                   patch.object(release, "sleep") as wait,
                   self.assertRaisesRegex(ValueError, f"HTTP {status}")):
-                release.read_home_redirect(self.fixture_origin, enabled)
-            read.assert_called_once_with(url, 308)
+                release.HomeAliasReadiness(self.fixture_origin, enabled).read(route, 200)
+            read.assert_called_once_with(url, 200)
             wait.assert_not_called()
 
     def test_alias_retry_still_fails_on_persistent_404_or_after_deadline(self):
@@ -189,7 +192,7 @@ class CloudflareReleaseTests(unittest.TestCase):
                   patch.object(release, "monotonic", side_effect=times),
                   redirect_stderr(StringIO()),
                   self.assertRaisesRegex(ValueError, message)):
-                release.read_home_redirect(self.fixture_origin, True)
+                release.HomeAliasReadiness(self.fixture_origin, True).read("/index.html", 308)
             self.assertEqual(read.call_count, attempts)
             wait.assert_called_once_with(5)
 
@@ -211,7 +214,7 @@ class CloudflareReleaseTests(unittest.TestCase):
                 release.verify_deployment(args, files)
 
             expected = [call(self.fixture_origin, files, production=False,
-                             retry_initial_alias_404=target == "production")]
+                             retry_alias_404=target == "production")]
             if target == "production":
                 expected.append(call(release.SITE, files, production=True))
             self.assertEqual(check.call_args_list, expected)
@@ -308,5 +311,57 @@ class CloudflareReleaseTests(unittest.TestCase):
               redirect_stderr(StringIO()),
               self.assertRaisesRegex(ValueError, "Unexpected Home alias redirect")):
             release.check_served(self.fixture_origin, inventory, production=False,
-                                 retry_initial_alias_404=True)
+                                 retry_alias_404=True)
         self.assertEqual(read.call_count, 2)
+
+    def test_query_alias_retry_requires_exact_response_and_shares_single_read(self):
+        clean = "/index.html"
+        query = clean + "?ops_m72_off=1"
+        home = release.OFF_CONFIG + b'{"countryEligible":false}'
+        first_module = f"/assets/agent-art-create.{64 * 'a'}.mjs"
+        second_module = f"/assets/agent-art-create-work.{64 * 'b'}.mjs"
+        by_route = {"/": home, "/?ops_m72_off=1": home, query: home, "/create/": b"create",
+                    "/agent-index.json": b"{}", "/agentart-ci-missing/": b"missing",
+                    first_module: b"module", second_module: b"work"}
+        by_file = {"index.html": home, "create/index.html": b"create", "agent-index.json": b"{}",
+                   "404.html": b"missing", first_module[1:]: b"module", second_module[1:]: b"work"}
+        inventory = {name: hashlib.sha256(body).hexdigest() for name, body in by_file.items()}
+        common = {**self.cloudflare, "CDN-Cache-Control": "no-store",
+                  "Cache-Control": "private, no-store, no-transform"}
+
+        for scenario, expected_error, expected_alias_reads in (
+            ("recovered", None, 2),
+            ("wrong bytes", "Served bytes differ", 2),
+            ("wrong cache", "Home no-store policy differs", 2),
+            ("persistent", "HTTP 404", 2),
+            ("clean spent retry", "HTTP 404", 1),
+        ):
+            visits = []
+
+            def respond(url, expected_status, **options):
+                route = url.removeprefix(self.fixture_origin)
+                visits.append(route)
+                self.assertEqual(expected_status, 308 if route == clean else
+                                 404 if route == "/agentart-ci-missing/" else 200)
+                if (route == query and (visits.count(query) == 1 or scenario == "persistent")) or (
+                        route == clean and scenario == "clean spent retry" and visits.count(clean) == 1):
+                    with HTTPError(url, 404, "", self.cloudflare, None) as response:
+                        raise release.UnexpectedHTTPStatus(url, response)
+                if route == clean:
+                    return {**common, "Location": "/"}, b""
+                if route == query and scenario == "wrong bytes":
+                    return common, b"wrong"
+                if route == query and scenario == "wrong cache":
+                    return {**common, "Cache-Control": "public"}, home
+                return common, by_route[route]
+
+            with (self.subTest(scenario=scenario), patch.object(release, "request", side_effect=respond) as read,
+                  patch.object(release, "sleep") as wait, redirect_stderr(StringIO())):
+                if expected_error:
+                    with self.assertRaisesRegex(ValueError, expected_error):
+                        release.check_served(self.fixture_origin, inventory, production=False, retry_alias_404=True)
+                else:
+                    release.check_served(self.fixture_origin, inventory, production=False, retry_alias_404=True)
+                    self.assertEqual(read.call_count, 10)
+                wait.assert_called_once_with(5)
+                self.assertEqual(visits.count(query), expected_alias_reads)

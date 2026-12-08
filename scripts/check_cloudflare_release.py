@@ -172,26 +172,35 @@ def preflight_release(target, branch, expected_production):
     return active
 
 
-def read_home_redirect(origin, retry_initial_alias_404):
-    url = origin + "/index.html"
-    try:
-        return request(url, 308)[0]
-    except UnexpectedHTTPStatus as error:
-        if not retry_initial_alias_404 or error.status != 404 or not error.cloudflare_ray:
-            raise
-        deadline = monotonic() + PRODUCTION_ALIAS_RETRY_WINDOW
-        at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-        print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
-              f"Production Home alias once after {PRODUCTION_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
-        sleep(PRODUCTION_ALIAS_RETRY_DELAY)
-        remaining = deadline - monotonic()
-        require(remaining > 0, f"Production Home alias retry deadline exceeded for {url}")
-        headers, _ = request(url, 308, timeout=min(REQUEST_TIMEOUT, remaining))
-        require(monotonic() <= deadline, f"Production Home alias retry deadline exceeded for {url}")
-        return headers
+class HomeAliasReadiness:
+    """Share one extra immutable Production read between both Home aliases."""
+
+    def __init__(self, origin, retry_404):
+        self.origin = origin
+        self.retry_available = retry_404
+
+    def read(self, route, expected_status):
+        url = self.origin + route
+        try:
+            return request(url, expected_status)
+        except UnexpectedHTTPStatus as error:
+            if (not self.retry_available or route not in ("/index.html", "/index.html?ops_m72_off=1")
+                    or error.status != 404 or not error.cloudflare_ray):
+                raise
+            self.retry_available = False
+            deadline = monotonic() + PRODUCTION_ALIAS_RETRY_WINDOW
+            at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+            print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
+                  f"Production Home alias once after {PRODUCTION_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
+            sleep(PRODUCTION_ALIAS_RETRY_DELAY)
+            remaining = deadline - monotonic()
+            require(remaining > 0, f"Production Home alias retry deadline exceeded for {url}")
+            result = request(url, expected_status, timeout=min(REQUEST_TIMEOUT, remaining))
+            require(monotonic() <= deadline, f"Production Home alias retry deadline exceeded for {url}")
+            return result
 
 
-def check_served(origin, files, production, *, retry_initial_alias_404=False):
+def check_served(origin, files, production, *, retry_alias_404=False):
     routes = {
         "/": ("index.html", 200), "/?ops_m72_off=1": ("index.html", 200),
         "/index.html?ops_m72_off=1": ("index.html", 200),
@@ -202,14 +211,15 @@ def check_served(origin, files, production, *, retry_initial_alias_404=False):
     require(len(modules) == 2 and {CREATION_MODULE.fullmatch(name)[1] for name in modules}
             == {None, "-work"}, "Missing or extra immutable Create modules")
     routes.update({f"/{name}": (name, 200) for name in modules})
-    headers = read_home_redirect(origin, retry_initial_alias_404 and not production)
+    readiness = HomeAliasReadiness(origin, retry_alias_404 and not production)
+    headers, _ = readiness.read("/index.html", 308)
     require(headers.get("Location") == "/" and headers.get("CF-Ray")
             and headers.get("CDN-Cache-Control", "").lower() == "no-store",
             "Unexpected Home alias redirect")
     print("- `/index.html` returned the no-store Home redirect")
     for route, (file, status) in routes.items():
         start = monotonic() if production and route in {"/create/", "/agentart-ci-missing/"} else None
-        headers, body = request(origin + route, status)
+        headers, body = readiness.read(route, status)
         require(headers.get("CF-Ray") and headers.get("Server", "").lower() == "cloudflare",
                 f"Missing Cloudflare provenance for {route}")
         actual = sha256(body).hexdigest()
@@ -259,7 +269,7 @@ def verify_deployment(args, files):
             "Unexpected active Production deployment")
     print(f"{args.target.title()} deployment: {origin} (`{args.deployment_id}`)")
     print(f"Source: `{args.commit}` · manifest: `{args.manifest_sha256}`")
-    check_served(origin, files, production=False, retry_initial_alias_404=args.target == "production")
+    check_served(origin, files, production=False, retry_alias_404=args.target == "production")
     if args.target == "production":
         check_served(SITE, files, production=True)
 

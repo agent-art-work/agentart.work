@@ -501,6 +501,21 @@ test('the Agent Art companion carries the definition without inserting it into t
   'the companion connects back to the home-page manifesto through the site logo');
 });
 
+test('the shared symbol belongs to the definition, separate from the site logo', () => {
+  const page = read('_site/agent-art/index.html');
+  const note = one(page, 'aside', 'art-symbol');
+  assert.equal(note.attrs.id, 'symbol');
+  assert.equal(one(note.inner, 'span', 'art-glyph').inner, '\uA733');
+  assert.match(text(note.inner), /shared symbol for Agent Art/);
+  const opening = page.indexOf('takes form through what each participant seeks');
+  assert.ok(opening > 0 && opening < note.start);
+  assert.ok(note.start < page.indexOf('id="why-intention-matters"'));
+  assert.match(read('_site/documents/docs-agent-art.json'), /ꜳ/);
+  assert.ok(!one(page, 'header', 'global-top').inner.includes('ꜳ'));
+  assert.ok(!one(page, 'footer', 'site-footer').inner.includes('ꜳ'));
+  assert.ok(page.includes('rel="icon" href="' + base + '/assets/logo.svg?v=off-grid-2px-1"'));
+});
+
 test('reading pages keep fixed typography and follow the system appearance', () => {
   assert.ok(!existsSync(path.join(root, '_site/assets/font-picker.js')), 'do not publish the retired preference script');
   const stylesheet = read('_site/assets/site.css');

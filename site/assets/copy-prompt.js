@@ -24,3 +24,25 @@ if (button && prompt && status) {
   });
   button.hidden = false;
 }
+
+// The definition page offers the same plain character for reuse in other works.
+const symbol = document.querySelector('.art-glyph');
+if (symbol && navigator.clipboard?.writeText) {
+  const copySymbol = document.createElement('button');
+  copySymbol.type = 'button';
+  copySymbol.textContent = 'Copy symbol';
+  copySymbol.setAttribute('aria-live', 'polite');
+  let reset;
+  copySymbol.addEventListener('click', async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(symbol.textContent);
+      copySymbol.textContent = 'Copied';
+    } catch {
+      window.getSelection()?.selectAllChildren(symbol);
+      copySymbol.textContent = 'Copy manually';
+    }
+    reset = setTimeout(() => { copySymbol.textContent = 'Copy symbol'; }, 2500);
+  });
+  symbol.after(copySymbol);
+}

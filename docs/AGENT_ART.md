@@ -7,6 +7,10 @@ Human and Agent intentions meet on equal artistic terms. Both must have
 consequence in the work, shaping its form, meaning or direction. The encounter
 takes form through what each participant seeks, contributes and changes.
 
+**ꜳ** Two lowercase a’s form a shared symbol for Agent Art. Anyone can use it
+beside a work’s title, in exhibition notes, or alongside a link to a
+participation record.
+
 ## Why intention matters
 
 Agents bring a thinking power that can interpret a situation, propose a

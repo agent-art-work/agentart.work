@@ -111,6 +111,13 @@ function render(source) {
     }
   }
   let body = md.renderer.render(tokens, md.options, {});
+  if (source === 'docs/AGENT_ART.md') {
+    // Keep the actual Unicode character in the source, the page and the Agent export.
+    body = body.replace(/<p><strong>(ꜳ)<\/strong> ([^<]+)<\/p>/,
+      '<aside id="symbol" class="art-symbol" aria-label="Shared Agent Art symbol">' +
+      '<div><span class="art-glyph" role="img" aria-label="Two joined lowercase a’s">$1</span></div>' +
+      '<p>$2</p></aside>');
+  }
   if (source === 'docs/CREATE.md') {
     const fallback = /<p>(<a href="[^"]+">Read the alpha.3 guides<\/a>)<\/p>/;
     if (!fallback.test(body)) throw new Error('Create must retain its alpha.3 guide fallback.');

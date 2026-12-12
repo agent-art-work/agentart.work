@@ -348,6 +348,33 @@ main { min-width: 0; }
 .definition-contents[open] .disclosure-icon::after { display: none; }
 .definition-contents nav { margin-top: 20px; }
 .definition-page .prose > p:first-child { font-size: 25px; line-height: 1.65; }
+.art-symbol {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: clamp(16px, 4vw, 32px);
+  margin-block: 2.5em;
+  scroll-margin-top: 2em;
+}
+.art-symbol > div { text-align: center; min-width: 6em; }
+.art-glyph {
+  display: block;
+  color: var(--accent);
+  font: 400 64px/1 Geneva, "DejaVu Sans", "Noto Sans", sans-serif;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.art-symbol button {
+  border: 0; padding: 5px 0; color: inherit; background: none;
+  font-size: 13px; text-decoration: underline; text-underline-offset: .2em;
+}
+.definition-page .art-symbol p { margin: 0; font-size: 16px; text-wrap: pretty; }
+@media (max-width: 540px) {
+  .art-symbol { grid-template-columns: 1fr; gap: 12px; }
+  .art-symbol > div { display: flex; gap: 16px; align-items: baseline; }
+  .art-glyph { font-size: 52px; }
+}
+@media print { .art-symbol button { display: none; } }
 /* Manifesto-first home: the complete declaration, then all navigation. */
 .manifesto-home main, .manifesto-top, .manifesto-bottom { font-size: 22px; width: min(60ch, calc(100% - 80px)); margin-inline: auto; }
 .manifesto-top { padding-block: 32px 28px; }

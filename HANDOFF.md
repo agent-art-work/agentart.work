@@ -149,16 +149,16 @@ the respective maintainers' release authority.
 
 ## Current position
 
-- 2026-12-21 website maintenance, **Create alpha.4 local review candidate**.
+- 2026-12-21 website maintenance, **Create alpha.4 live in Production (collection OFF)**.
   Pi and Codex's overlapping work was reconciled on `codex/artwork-alpha4-docs`
   at the verified main base `0fbe66f2`. The separate Codex and analytics
-  worktrees were left untouched. The earlier closeout reported that PR #37
-  shipped ꜳ and live Create still pointed to alpha.3; no live recheck was made.
+  worktrees were left untouched. PR #37 shipped ꜳ, and a live check confirmed
+  that Create still pointed to alpha.3 before this release.
   The manifesto, Off Grid logo and browser collection OFF remain unchanged.
 - [Create](docs/CREATE.md), Protocol, About, the creation brief and Agent
   exports lead with Porch Light and the two published macOS/Linux bundles.
   The same G3 Act and address can be recorded in memory or by the local owner
-  with a separate submission Receipt. The candidate keeps explicit Draft 1
+  with a separate submission Receipt. The release keeps explicit Draft 1
   access, both earlier examples and prior release links. The build pins the
   deployed alpha.3 Create adapter and Work for cached pages; fresh HTML uses
   only the current brief. Protocol owns SDK releases; no Artwork SDK install
@@ -167,15 +167,32 @@ the respective maintainers' release authority.
   project-path build, site checker and 29 page/export tests passed separately;
   the three known root-only Home test failures reproduced at the baseline in
   an earlier full subpath run. The local Pages package is OFF. Its hosted
-  verifier keeps the existing nine-read scope per origin; no CDN was checked.
+  verifier keeps the existing nine-read scope per origin; local checks did
+  not exercise the CDN.
   Loopback checks verified all 25 Agent envelopes and Chrome Create controls,
   no-JavaScript fallback and alpha.3 cached Create with both module misses.
   Reading retains all 18 SDK/asset files byte for byte; baseline and both
   retained Reading cache paths passed in installed Chrome, not pinned CI.
 - The operator accepted the local preview and authorized the Production
-  website release on 2026-12-21. This records scope, not a deployment result.
-  Next: finish PR checks, verify the pinned OFF package in Cloudflare Preview,
-  and verify Production after promotion through the protected release workflow.
+  website release on 2026-12-21.
+  [PR #38](https://github.com/agent-art-work/agentart.work/pull/38) passed its
+  required checks and merged as `24d02bee`. The [first release run](https://github.com/agent-art-work/agentart.work/actions/runs/50773241495)
+  verified the pinned OFF package on Cloudflare Preview. Cloudflare returned
+  HTTP 401 to the Production preflight, before upload. Canonical Home and
+  Create still matched the prior OFF release byte for byte. Cloudflare marked
+  the prior Production token expired; the operator saved a replacement
+  account-scoped Pages Write token in `cloudflare-production`. No Preview,
+  analytics or DNS settings were changed.
+- [Successful retry](https://github.com/agent-art-work/agentart.work/actions/runs/50784108846):
+  the 131-file OFF artifact matched the PR manifest
+  `d0b497319ec14e354ddef55f00a191581097d42714595dcbd003121456dbe0ff`.
+  Preview `b30769d4` passed nine checks before promotion. Production `dcadf37b`
+  was confirmed active; all nine readback checks passed on both the immutable
+  Pages URL and `https://agentart.work`, including exact Create bytes, Home OFF
+  and no-store behavior. Rollback target: `dd7972c7` (not exercised). Full IDs
+  are in the [release closeout](https://github.com/agent-art-work/agentart.work/pull/38#issuecomment-7909705024).
+  Next release: verify the active deployment and refresh the scoped Production
+  credential if needed; this token expires 2026-12-28.
 
 - 2026-11-26 website maintenance, **Create alpha.3 Cloudflare Preview**.
   The operator approved a Preview-only release from PR #23 with collection

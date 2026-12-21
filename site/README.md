@@ -82,26 +82,29 @@ New navigation links do not force that scroll position.
 
 `/protocol/` renders the reviewed public summary in `docs/PROTOCOL.md`.
 `/create/` renders `docs/CREATE.md`, the artist/coding-Agent entry for the
-published `artwork-macos-alpha.3` and `artwork-linux-alpha.3` distributions.
+published `artwork-macos-alpha.4` and `artwork-linux-alpha.4` distributions
+in the local website candidate. See the current handoff for release status.
 Create follows Protocol in the top menu. Protocol and About also link to it.
 The page and its complete Markdown envelope are included in
 `agent-index.json` and `llms.txt`. Generate these from the canonical source;
 do not hand-edit the exported knowledge index or document hashes.
 
-Keep the platform downloads and their tagged installation, guide and
-qualification links separate. macOS retains `0.0.0-mcp.1` / `0.0.0-account.1`;
-Linux retains `0.0.0-planned-transfer.2` / `0.0.0-account-linux.1`. Each keeps its
-published alpha.2 package pair and lock. Alpha.3 adds the same optional two-Work
-walkthrough and fixtures to both archives, following the original single-Work
-example. These are offline synthetic proofs, not live Agent trials. The exact
-archives passed both examples on macOS arm64 and Ubuntu 24.04.5 LTS arm64 with
-private guest-local ext4 respectively; the Create source retains the full
-runtime and trust limits. This website does not install the Artwork SDK or
-upgrade the reading SDK.
+Keep the platform downloads and their commit-pinned installation, guide and
+qualification links separate. Porch Light leads with two paths to the same Act
+address, with a separate submission Receipt on the owner path. Each platform
+has one integrated local Artwork SDK and a matching lock. The alpha.3 links and
+both earlier Draft 1 examples remain available. The Create source retains the
+qualified runtime and trust limits; these are offline scripted examples, not
+live Agent trials. This website does not install the Artwork SDK or upgrade the
+reading SDK.
 
 “Create with your Agent” carries the visitor’s idea into their chosen Agent
-conversation with both tagged alpha.3 guides. The fallback leads to the matching
-platform sections on the page. The Artwork SDK remains a separate installation.
+conversation with both alpha.4 installation guides. The fallback leads to the
+matching platform sections on the page. The Artwork SDK is installed separately
+from this website. Fresh Create HTML selects only the current content-hashed
+adapter and Work. The static and Pages builds also carry the exact deployed
+alpha.3 pair from the 2026-12-12 reviewed release, pinned in
+`site/create-snapshot/`, so previously cached Create HTML can still load it.
 The static build and the Pages package both default to collection OFF. Keep the
 private exclusion preference and the reviewed public measurement cleanup. Preserve the
 current reading adapter/Work, legacy query-hash routers, retained SDK archives

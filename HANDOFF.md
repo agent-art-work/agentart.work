@@ -9,8 +9,8 @@ showroom, Protocol, Ask your Agent, About and Blog. Blog remains in the footer;
 the top bar contains Agent Art, Protocol, Works, GitHub and X.
 
 This repository owns website maintenance and Blog publishing. The separate
-protocol repository retains SDK implementation and release ownership; its
-bundled SDK remains `0.1.5-alpha.2`. Earlier candidate and local-only entries
+protocol repository retains SDK implementation and release ownership. The
+website's bundled Reading SDK remains `0.1.5-alpha.2`. Earlier candidate and local-only entries
 below describe prior stages, not outstanding release work.
 
 ## Read first
@@ -148,6 +148,34 @@ Work v2 destinations before Inshell's new cross-site links are released, under
 the respective maintainers' release authority.
 
 ## Current position
+
+- 2026-12-21 website maintenance, **Create alpha.4 local review candidate**.
+  Pi and Codex's overlapping work was reconciled on `codex/artwork-alpha4-docs`
+  at the verified main base `0fbe66f2`. The separate Codex and analytics
+  worktrees were left untouched. The earlier closeout reported that PR #37
+  shipped ꜳ and live Create still pointed to alpha.3; no live recheck was made.
+  The manifesto, Off Grid logo and browser collection OFF remain unchanged.
+- [Create](docs/CREATE.md), Protocol, About, the creation brief and Agent
+  exports lead with Porch Light and the two published macOS/Linux bundles.
+  The same G3 Act and address can be recorded in memory or by the local owner
+  with a separate submission Receipt. The candidate keeps explicit Draft 1
+  access, both earlier examples and prior release links. The build pins the
+  deployed alpha.3 Create adapter and Work for cached pages; fresh HTML uses
+  only the current brief. Protocol owns SDK releases; no Artwork SDK install
+  or execution was done for this website review.
+- Root build, source and site checks, 96 Node and 89 Python tests passed. The
+  project-path build, site checker and 29 page/export tests passed separately;
+  the three known root-only Home test failures reproduced at the baseline in
+  an earlier full subpath run. The local Pages package is OFF. Its hosted
+  verifier keeps the existing nine-read scope per origin; no CDN was checked.
+  Loopback checks verified all 25 Agent envelopes and Chrome Create controls,
+  no-JavaScript fallback and alpha.3 cached Create with both module misses.
+  Reading retains all 18 SDK/asset files byte for byte; baseline and both
+  retained Reading cache paths passed in installed Chrome, not pinned CI.
+- The operator accepted the local preview and authorized the Production
+  website release on 2026-12-21. This records scope, not a deployment result.
+  Next: finish PR checks, verify the pinned OFF package in Cloudflare Preview,
+  and verify Production after promotion through the protected release workflow.
 
 - 2026-11-26 website maintenance, **Create alpha.3 Cloudflare Preview**.
   The operator approved a Preview-only release from PR #23 with collection

@@ -677,27 +677,25 @@ function artworkSection(page, id) {
 
 const artworkProtocolRepository = 'https://github.com/agent-art-work/agent-art-protocol';
 
-// Pins reviewed against each release's BUNDLE.json and QUALIFICATION.json.
+// Pins reviewed against each release's PUBLICATION.json, BUNDLE.json and QUALIFICATION.json.
 // Keeping them paired catches a valid Linux archive accidentally placed under macOS.
 const artworkPlatforms = [
   {
-    id: 'macos-arm64', tag: 'artwork-macos-alpha.3',
-    packages: ['@agent-art/artwork-sdk@0.0.0-mcp.1', '@agent-art/participation-account@0.0.0-account.1'],
-    bytes: '605,490', sha256: '18b526fbfb9ec2f4e1b492ce6169765c12f256c63bae0176e7b2a993e65d3f5c',
-    cohort: /macOS arm64, Node 22\.23\.4, SQLite 3\.53\.4 and npm 10\.9\.9/,
-    limits: /not a claim for every macOS environment or Agent client/,
+    id: 'macos-arm64', tag: 'artwork-macos-alpha.4', commit: 'cfc3c1bd59b163ddff73900c93eeb33a606899a6',
+    pkg: '@agent-art/artwork-sdk@0.0.0-alpha.4.macos.2',
+    bytes: '512,989', sha256: 'a8bec010f89150ecfe6eb4ed5a8b1e90b0a978872640a3bb9da3beae62fa6cf4',
+    limits: /writable private directory on a local macOS arm64 volume/,
   },
   {
-    id: 'linux-arm64', tag: 'artwork-linux-alpha.3',
-    packages: ['@agent-art/artwork-sdk@0.0.0-planned-transfer.2', '@agent-art/participation-account@0.0.0-account-linux.1'],
-    bytes: '572,285', sha256: '7c1c43d864bf50c394a999d9d774b578714fecd631e08dab99541afb5c4b68cf',
-    cohort: /Ubuntu 24\.04\.5 LTS arm64, private guest-local ext4, Node 22\.23\.4, SQLite 3\.53\.4 and npm 10\.9\.9.*non-root runtime owner/,
-    limits: /does not qualify other Linux distributions, architectures, shared filesystems or production operation/,
+    id: 'linux-arm64', tag: 'artwork-linux-alpha.4', commit: 'b5112449ed244f79c88368bfea49e9ca7e3ec43b',
+    pkg: '@agent-art/artwork-sdk@0.0.0-alpha.4.linux.2',
+    bytes: '521,208', sha256: '17a48c00b55c4dd3427b90192990822adb6a7be2695806c86bcdb5a78d5cca7d',
+    limits: /Ubuntu 24\.04\.5 LTS arm64 and a non-root writer on private guest-local ext4.*same device and UID.*lost disk or cross-host recovery/,
   },
 ];
 
 for (const platform of artworkPlatforms) {
-  test(`${platform.tag} keeps its download, package pair and qualified cohort together`, () => {
+  test(`${platform.tag} keeps its download, integrated package and qualified cohort together`, () => {
     const body = artworkSection(read('_site/create/index.html'), platform.id);
     const bodyText = text(body);
     const expected = [
@@ -705,30 +703,46 @@ for (const platform of artworkPlatforms) {
       `${artworkProtocolRepository}/releases/download/${platform.tag}/agent-art-${platform.tag}.tar.gz`,
       `${artworkProtocolRepository}/releases/download/${platform.tag}/BUNDLE.json`,
       ...['INSTALL.md', 'GUIDE.md', 'QUALIFICATION.json']
-        .map(file => `${artworkProtocolRepository}/blob/${platform.tag}/releases/${platform.tag}/${file}`),
+        .map(file => `${artworkProtocolRepository}/blob/${platform.commit}/releases/${platform.tag}/${file}`),
     ];
     assert.deepEqual(new Set(elements(body, 'a').map(link => link.attrs.href)), new Set(expected));
-    for (const pkg of platform.packages) assert.ok(bodyText.includes(pkg), `missing ${pkg}`);
+    assert.ok(bodyText.includes(platform.pkg));
     const other = artworkPlatforms.find(item => item !== platform);
-    for (const pkg of other.packages) assert.ok(!bodyText.includes(pkg), `wrong-platform package ${pkg}`);
+    assert.ok(!bodyText.includes(other.pkg));
+    assert.doesNotMatch(bodyText, /@agent-art\/participation-account/);
     assert.ok(bodyText.includes(`${platform.bytes} bytes`));
     assert.equal(text(one(body, 'pre').inner), platform.sha256);
-    assert.match(bodyText, platform.cohort);
     assert.match(bodyText, platform.limits);
   });
 }
 
-test('alpha.3 links are immutable, while platform packages and reading releases stay distinct', () => {
+test('Porch Light leads the current release and earlier links remain available', () => {
   const page = read('_site/create/index.html');
   const artworkLinks = elements(page, 'a').map(link => link.attrs.href)
     .filter(href => href.startsWith(artworkProtocolRepository) && /artwork-/.test(href));
   assert.ok(artworkLinks.length > 10);
   assert.ok(artworkLinks.every(href => !/\/(?:main|latest)(?:\/|$)/.test(href)));
-  assert.ok(artworkLinks.every(href => /artwork-(?:macos|linux)-alpha\.3/.test(href)));
+  assert.ok(artworkLinks.every(href => /artwork-(?:macos|linux)-alpha\.[34]/.test(href)));
+  for (const platform of ['macos', 'linux']) {
+    const tag = `artwork-${platform}-alpha.3`;
+    assert.ok(artworkLinks.includes(`${artworkProtocolRepository}/releases/tag/${tag}`));
+    assert.ok(artworkLinks.includes(`${artworkProtocolRepository}/releases/download/${tag}/agent-art-${tag}.tar.gz`));
+  }
   const body = text(page);
+  assert.match(body, /At dusk a porch light comes on.*first Artwork SDK example/);
+  assert.ok(page.indexOf('id="start-with-porch-light"') > 0);
+  assert.ok(page.indexOf('id="start-with-porch-light"') < page.indexOf('id="choose-your-platform"'));
+  assert.match(body, /same scripted Gesture.*\/gestures.*G3 Act in memory.*\/participation\/owner.*same Act.*separate submission Receipt.*same Act address.*\/participation checks authorization and verifies the Act–Receipt binding/);
+  assert.match(body, /Receipt records the submission outcome.*Artistic acceptance, who ran a model and an Agent’s private intention need other evidence/);
+  assert.match(body, /Gesture is part of that SDK, not a separate release/);
+  assert.match(body, /no separate account install or npm registry release/i);
+  const draft = text(artworkSection(page, 'if-you-already-use-draft-1'));
+  assert.match(draft, /@agent-art\/artwork-sdk\/draft1\/account.*\/collect.*\/local-inspection/);
+  assert.match(draft, /\/owner\s*, \/mcp and original Receipt verifier retain Draft 1 behavior/);
+  assert.match(draft, /Installing alpha\.4 does not migrate records.*one-way upgrade with the writer closed.*openCombined/);
   assert.match(body, /Each retains its own published alpha\.2 packages and lock/);
   assert.match(body, /not a new package version or stable Protocol standard/);
-  assert.match(body, /preparation-time.*prepared-unpublished.*later publication/);
+  assert.match(body, /prepared-unpublished.*later publication/);
   assert.match(body, /Reading releases and this site’s existing reading assets and retained cache routes are unchanged/);
 });
 
@@ -736,10 +750,13 @@ test('the optional two-Work exercise follows the single Work and preserves permi
   const body = artworkSection(read('_site/create/index.html'), 'try-the-examples-in-order');
   const walkthroughLinks = elements(body, 'a').map(link => link.attrs.href);
   const bodyText = text(body);
-  assert.match(bodyText, /Start with the original single-Work.*optional.*two-Work.*then offers/);
+  assert.match(bodyText, /After Porch Light, try the original single-Work.*then the optional two-Work exercise/);
+  for (const { tag, commit } of artworkPlatforms) {
+    assert.ok(walkthroughLinks.includes(`${artworkProtocolRepository}/blob/${commit}/releases/${tag}/TWO-WORK.md`));
+  }
   assert.match(bodyText, /prior Agent’s stated intention as optional Context/);
-  assert.match(bodyText, /permission to reuse.*from permission to import/);
-  assert.match(bodyText, /Reader access is separate.*source note does not grant access/);
+  assert.match(bodyText, /Permission to reuse.*from permission to import/);
+  assert.match(bodyText, /Reader access is separate.*source note does not grant access/i);
   assert.match(bodyText, /two inspectable outcomes/i);
   assert.match(bodyText, /app adds a broken underline/);
   assert.match(bodyText, /sets the quote aside.*app preserves.*SVG byte for byte/);
@@ -748,6 +765,7 @@ test('the optional two-Work exercise follows the single Work and preserves permi
   assert.ok(walkthroughLinks.includes(`${artworkProtocolRepository}/blob/artwork-linux-alpha.3/releases/artwork-linux-alpha.3/TWO-WORK.md`));
   const protocol = text(read('_site/protocol/index.html'));
   assert.match(protocol, /original single-Work example and an optional two-Work walkthrough/);
+  assert.match(protocol, /with npm in offline mode, using the matching archive and platform lock.*no npm registry publication/);
   assert.match(protocol, /separate reuse\/import permissions.*offline synthetic proofs, not live Agent trials/);
 });
 
@@ -758,7 +776,7 @@ test('the public knowledge export carries the exact current platform instruction
     assert.ok(descriptor, `missing ${id}`);
     const envelope = JSON.parse(read(`_site/documents/${id}.json`));
     if (id === 'docs-agent-art-work') {
-      assert.match(envelope.content.replace(/\s+/g, ' '), /separate macOS and Linux Artwork SDK alpha\.3 releases/);
+      assert.match(envelope.content.replace(/\s+/g, ' '), /separate macOS and Linux Artwork SDK alpha\.4 releases/);
     } else {
       for (const { tag } of artworkPlatforms) assert.ok(envelope.content.includes(tag), `${id} omits ${tag}`);
     }
@@ -770,7 +788,7 @@ test('the public knowledge export carries the exact current platform instruction
   assert.equal(revision, `sha256:${createHash('sha256').update(serializedIndex).digest('hex')}`);
 });
 
-test('Create’s desktop handoff and fallback use the visible alpha.3 guides', () => {
+test('Create’s desktop handoff and fallback use the visible alpha.4 installation guides', () => {
   const page = read('_site/create/index.html');
   const adapterPath = elements(page, 'script').map(script => script.attrs.src)
     .find(src => /\/agent-art-create\.[a-f0-9]{64}\.mjs$/.test(src ?? ''));
@@ -785,18 +803,34 @@ test('Create’s desktop handoff and fallback use the visible alpha.3 guides', (
   assert.match(invitation, /^Help me begin an Agent Art work\./);
   assert.match(invitation, /Start by asking what I want to make/);
   assert.match(invitation, /Protocol is optional/);
-  assert.doesNotMatch(invitation, /artwork-alpha\.1|localhost|127\.0\.0\.1|\/Users\//);
+  assert.match(invitation, /same G3 Act at the same address.*separate submission Receipt/);
+  assert.match(invitation, /Neither record proves model origin, artistic acceptance or private intention/);
+  assert.match(invitation, /\/draft1\/account and records do not migrate automatically/);
+  assert.match(invitation, /does not authorize installing or running SDKs/);
+  assert.doesNotMatch(invitation, /alpha\.[123]\b|localhost|127\.0\.0\.1|\/Users\//);
   const proseLinks = elements(one(page, 'div', 'prose').inner, 'a').map(link => link.attrs.href);
-  for (const { tag } of artworkPlatforms) {
-    const guide = `${artworkProtocolRepository}/blob/${tag}/releases/${tag}/GUIDE.md`;
+  for (const { tag, commit } of artworkPlatforms) {
+    const guide = `${artworkProtocolRepository}/blob/${commit}/releases/${tag}/INSTALL.md`;
     assert.ok(proseLinks.includes(guide));
     assert.ok(invitation.includes(guide));
     assert.ok(work.context.some(item => item.mode === 'live' && item.url === guide));
   }
   assert.match(adapter, /mountReading\(element, \{ work, label: work.title, evidence: false \}\)/);
-  assert.match(page, /id="create-agent-fallback"><a href="#choose-your-platform">Read the alpha\.3 guides/);
+  assert.match(page, /id="create-agent-fallback"><a href="#choose-your-platform">Read the platform guides/);
   assert.match(page, /id="choose-your-platform"/);
   assert.doesNotMatch(page, /thought-example\.svg|create-opening/);
   assert.ok(!read('_site/index.html').includes(adapterPath));
   assert.notEqual(module, read(`_site/assets/${readingAssets().work}`));
+});
+
+test('the exact deployed Create pair remains available only to cached HTML', () => {
+  const adapter = 'agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs';
+  const work = 'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs';
+  for (const name of [adapter, work]) {
+    const bytes = readFileSync(`_site/assets/${name}`);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), name.split('.')[1]);
+    assert.deepEqual(bytes, readFileSync(`site/create-snapshot/${name}`));
+    assert.ok(!read('_site/create/index.html').includes(name));
+  }
+  assert.ok(read(`_site/assets/${adapter}`).includes(`import work from './${work}'`));
 });

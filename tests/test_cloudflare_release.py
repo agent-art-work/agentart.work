@@ -228,10 +228,13 @@ class CloudflareReleaseTests(unittest.TestCase):
                    f"assets/agent-art-create-work.{64 * 'b'}.mjs"]
         data = {"index.html": home, "create/index.html": b"create", "404.html": b"missing",
                 "agent-index.json": b"{}", **dict.fromkeys(modules, b"work")}
+        for name in (release.DEPLOYED_ADAPTER, release.DEPLOYED_WORK):
+            data[f"assets/{name}"] = (Path(__file__).resolve().parents[1] / "site/create-snapshot" / name).read_bytes()
         inventory = {name: hashlib.sha256(content).hexdigest() for name, content in data.items()}
+        origin = "http://127.0.0.1:8765"
 
         def respond(url, status):
-            route = url.removeprefix(release.SITE)
+            route = url.removeprefix(origin)
             if route == "/index.html":
                 self.assertEqual(status, 308)
                 return {**common, "Location": "/"}, b""
@@ -243,11 +246,20 @@ class CloudflareReleaseTests(unittest.TestCase):
             return common, data[file]
 
         with patch.object(release, "request", side_effect=respond) as read:
-            release.check_served(release.SITE, inventory, production=True)
+            retained_work = f"assets/{release.DEPLOYED_WORK}"
+            with self.assertRaisesRegex(ValueError, "altered retained Create"):
+                release.check_served(origin, {**inventory, retained_work: '0' * 64}, production=True)
+            incomplete = {name: digest for name, digest in inventory.items() if name != retained_work}
+            with self.assertRaisesRegex(ValueError, "Missing or altered retained Create"):
+                release.check_served(origin, incomplete, production=True)
+            read.assert_not_called()
+            release.check_served(origin, inventory, production=True)
             self.assertEqual(read.call_count, 9)
+            for name in (release.DEPLOYED_ADAPTER, release.DEPLOYED_WORK):
+                self.assertNotIn(origin + "/assets/" + name, [args[0] for args, _ in read.call_args_list])
             common["CF-Cache-Status"] = "HIT"
             with self.assertRaisesRegex(ValueError, "cache status"):
-                release.check_served(release.SITE, inventory, production=True)
+                release.check_served(origin, inventory, production=True)
             common["CF-Cache-Status"] = "DYNAMIC"
 
         for route, file, expected_status, request_count, cache_status, age, altered_body in (
@@ -256,7 +268,7 @@ class CloudflareReleaseTests(unittest.TestCase):
             ("/agentart-ci-missing/", "404.html", 404, 7, "HIT", "60", b"older 404"),
             ("/agentart-ci-missing/", "404.html", 404, 7, "DYNAMIC", "", b"modified 404"),
         ):
-            failed_url = release.SITE + route
+            failed_url = origin + route
             times = [99, 100, 100.125] if expected_status == 404 else [100, 100.125]
 
             def respond_with_mismatch(url, status):
@@ -270,7 +282,7 @@ class CloudflareReleaseTests(unittest.TestCase):
                   patch.object(release, "request", side_effect=respond_with_mismatch) as read,
                   patch.object(release, "monotonic", side_effect=times),
                   self.assertRaisesRegex(ValueError, f"Served bytes differ for {route}:") as failure):
-                release.check_served(release.SITE, inventory, production=True)
+                release.check_served(origin, inventory, production=True)
             self.assertEqual(read.call_count, request_count)
             self.assertEqual(read.call_args, call(failed_url, expected_status))
             message = str(failure.exception)
@@ -294,7 +306,7 @@ class CloudflareReleaseTests(unittest.TestCase):
         def respond_from_immutable(url, status):
             if url.endswith(missing_route):
                 return common, b"modified immutable 404"
-            return respond(url.replace(self.fixture_origin, release.SITE, 1), status)
+            return respond(url.replace(self.fixture_origin, origin, 1), status)
 
         with (patch.object(release, "request", side_effect=respond_from_immutable) as read,
               self.assertRaisesRegex(ValueError, f"^Served bytes differ for {missing_route}$")):

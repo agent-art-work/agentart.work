@@ -11,6 +11,11 @@ from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+if __package__:
+    from .check_create_assets import DEPLOYED_ADAPTER, DEPLOYED_WORK
+else:
+    from check_create_assets import DEPLOYED_ADAPTER, DEPLOYED_WORK
+
 PROJECT = "agentart-work"
 PAGES_HOST = f"{PROJECT}.pages.dev"
 SITE = "https://agentart.work"
@@ -207,10 +212,17 @@ def check_served(origin, files, production, *, retry_alias_404=False):
         "/create/": ("create/index.html", 200), "/agent-index.json": ("agent-index.json", 200),
         "/agentart-ci-missing/": ("404.html", 404),
     }
-    modules = [name for name in sorted(files) if CREATION_MODULE.fullmatch(name)]
-    require(len(modules) == 2 and {CREATION_MODULE.fullmatch(name)[1] for name in modules}
+    current = {name for name in files if CREATION_MODULE.fullmatch(name)}
+    retained = {f"assets/{name}": name.split('.')[1] for name in (DEPLOYED_ADAPTER, DEPLOYED_WORK)}
+    if current.intersection(retained):
+        require(all(files.get(path) == digest for path, digest in retained.items()),
+                "Missing or altered retained Create modules")
+        # An older artifact may still select this pair. A new one selects the remaining two.
+        if current != retained.keys():
+            current.difference_update(retained)
+    require(len(current) == 2 and {CREATION_MODULE.fullmatch(name)[1] for name in current}
             == {None, "-work"}, "Missing or extra immutable Create modules")
-    routes.update({f"/{name}": (name, 200) for name in modules})
+    routes.update({f"/{name}": (name, 200) for name in sorted(current)})
     readiness = HomeAliasReadiness(origin, retry_alias_404 and not production)
     headers, _ = readiness.read("/index.html", 308)
     require(headers.get("Location") == "/" and headers.get("CF-Ray")

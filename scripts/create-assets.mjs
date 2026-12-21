@@ -1,10 +1,23 @@
 // Site-owned creation context; the published reading component stays unchanged.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { lstatSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { defineWork } from '@agent-art/protocol';
 
+// One deployed alpha.3 pair for cached Create HTML. Never select it on fresh pages.
+const deployedAdapter = 'agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs';
+const deployedWork = 'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs';
+
 export function writeCreationAssets(root, output) {
+  for (const name of [deployedAdapter, deployedWork]) {
+    const source = path.join(root, 'site/create-snapshot', name);
+    if (!lstatSync(source).isFile()) throw new Error(`Invalid retained Create file: ${name}`);
+    const bytes = readFileSync(source);
+    if (createHash('sha256').update(bytes).digest('hex') !== name.split('.')[1]) {
+      throw new Error(`Retained Create digest mismatch: ${name}`);
+    }
+    writeFileSync(path.join(output, 'assets', name), bytes);
+  }
   const config = JSON.parse(readFileSync(path.join(root, 'site/create-agent.json'), 'utf8'));
   if (!Array.isArray(config.invitation) || !config.invitation.length ||
       !config.invitation.every(text => typeof text === 'string' && text.trim()) ||

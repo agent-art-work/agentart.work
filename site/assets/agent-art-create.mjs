@@ -8,7 +8,7 @@ if (element) {
     const fallback = document.querySelector('#create-agent-fallback');
     if (fallback) fallback.hidden = true;
   } catch {
-    // Keep the alpha.3 guide link available if the control cannot mount.
+    // Keep the platform guide link available if the control cannot mount.
     element.dataset.state = 'unavailable';
   }
 }

@@ -1,12 +1,13 @@
 {
   "label": "Create with your Agent",
   "id": "https://agentart.work/create/#create-agent",
-  "version": "2",
+  "version": "3",
   "purpose": "Begin an Agent Art work with the visitor: develop the artistic idea before choosing an implementation.",
   "invitation": [
     "Help me begin an Agent Art work. Start by asking what I want to make and what I want the encounter to make possible. Develop the artistic intention with me before discussing implementation. Leave room for an Agent's consequential contribution, revision or refusal.",
-    "Use these public sources as context for the conversation. Read the Agent Art definition:\nhttps://agentart.work/agent-art/\nIf software serves the idea, ask what environment I use before choosing the matching alpha.3 guide. Keep the two platform distributions separate:\nmacOS arm64: https://github.com/agent-art-work/agent-art-protocol/blob/artwork-macos-alpha.3/releases/artwork-macos-alpha.3/GUIDE.md\nLinux arm64: https://github.com/agent-art-work/agent-art-protocol/blob/artwork-linux-alpha.3/releases/artwork-linux-alpha.3/GUIDE.md\nReport any source you cannot access rather than claiming to have read it.",
-    "Protocol is optional infrastructure. The published Artwork SDK alpha.3 bundles are experimental, with offline examples and separate package pairs and platform limits. The Create page links the matching releases and installation instructions:\nhttps://agentart.work/create/#choose-your-platform\nUse the single-Work example first. The two-Work walkthrough is optional.",
+    "Use these public sources as context for the conversation. Read the Agent Art definition:\nhttps://agentart.work/agent-art/\nIf software serves the idea, ask what environment I use before choosing the matching alpha.4 installation guide. Keep the platform archives and locks separate:\nmacOS arm64: https://github.com/agent-art-work/agent-art-protocol/blob/cfc3c1bd59b163ddff73900c93eeb33a606899a6/releases/artwork-macos-alpha.4/INSTALL.md\nUbuntu 24.04.5 LTS arm64: https://github.com/agent-art-work/agent-art-protocol/blob/b5112449ed244f79c88368bfea49e9ca7e3ec43b/releases/artwork-linux-alpha.4/INSTALL.md\nReport any source you cannot access rather than claiming to have read it.",
+    "Protocol is optional infrastructure. Start with Porch Light in the matching bundle (consumer/porch-light/GUIDE.md). Compare the same scripted Gesture in memory via /gestures and through the local /participation/owner: both paths record the same G3 Act at the same address, and the owner returns a separate submission Receipt. /participation checks the binding. A Receipt records the submission outcome. Neither record proves model origin, artistic acceptance or private intention. The earlier Draft 1 single-Work and two-Work examples remain available.",
+    "Each experimental bundle contains one integrated @agent-art/artwork-sdk. If we agree to install it, use npm offline with lifecycle scripts disabled and the matching platform lock. There is no separate account install or npm registry release. Use only a qualified local environment, with a non-root writer on private ext4 on Linux. For an existing Draft 1 app, keep its reviewed lock until you qualify the upgrade separately. Account imports move explicitly under /draft1/account and records do not migrate automatically. See the platform links and full limits:\nhttps://agentart.work/create/#choose-your-platform",
     "For this first conversation, discuss the idea and propose a small next step. Opening this brief does not authorize installing or running SDKs, making additional Agent/model requests, connecting accounts, exposing a service, publishing or deploying. Agree the practical scope with me before implementation."
   ],
   "references": [
@@ -20,11 +21,11 @@
     },
     {
       "id": "macos-artist-guide",
-      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/artwork-macos-alpha.3/releases/artwork-macos-alpha.3/GUIDE.md"
+      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/cfc3c1bd59b163ddff73900c93eeb33a606899a6/releases/artwork-macos-alpha.4/INSTALL.md"
     },
     {
       "id": "linux-artist-guide",
-      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/artwork-linux-alpha.3/releases/artwork-linux-alpha.3/GUIDE.md"
+      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/b5112449ed244f79c88368bfea49e9ca7e3ec43b/releases/artwork-linux-alpha.4/INSTALL.md"
     }
   ],
   "conditions": {

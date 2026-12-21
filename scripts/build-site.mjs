@@ -119,8 +119,8 @@ function render(source) {
       '<p>$2</p></aside>');
   }
   if (source === 'docs/CREATE.md') {
-    const fallback = /<p>(<a href="[^"]+">Read the alpha.3 guides<\/a>)<\/p>/;
-    if (!fallback.test(body)) throw new Error('Create must retain its alpha.3 guide fallback.');
+    const fallback = /<p>(<a href="#choose-your-platform">[^<]+<\/a>)<\/p>/;
+    if (!fallback.test(body)) throw new Error('Create must retain its standalone platform guide link.');
     body = body.replace(fallback,
       '<div class="create-agent-action"><div class="site-agent-reading"><div id="create-agent" aria-label="Create with your Agent"></div></div><p id="create-agent-fallback">$1</p></div>');
   }

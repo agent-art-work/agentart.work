@@ -20,37 +20,42 @@ Agent Art.
 and source references into an Agent environment the visitor chooses. Desktop
 app links and Copy offer ways to continue the conversation there.
 
-The site supplies the invitation and sources; the reading component handles
+The site supplies the invitation and sources, and the reading component handles
 the handoff. It does not run an answering model or collect questions, answers
 or private conversation history. The receiving app controls its tools,
 permissions, mode and submission behavior.
 
 A handoff request does not prove arrival, reading or an answer. Reading support
-is available today; it does not establish intentional participation in an artwork.
+is available today. It does not establish intentional participation in an artwork.
 
 ## Available alpha: making a work
 
 **[Make a work with your Agent](CREATE.md)** introduces the experimental
-Artwork SDK for artists working with a coding Agent. The published
-[macOS alpha.3](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.3)
-and [Linux alpha.3](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.3)
-distributions provide scoped participation, exact originals, receipts, recovery
-and selected inspection, with an optional participation-account companion. Start with a
-labelled local synthetic encounter; the artist’s app still owns creative rules,
+Artwork SDK for artists working with a coding Agent. Start with [**Porch Light**](CREATE.md#start-with-porch-light):
+a scripted Agent offers a line for the wall. The same Gesture gives the same G3 Act
+and address when recorded in memory via `/gestures` or submitted to the local
+`/participation/owner`. The owner records a separate Receipt of the submission
+outcome, and `/participation` checks its binding to the Act. Neither record proves
+model origin, artistic acceptance or private intention. The app still owns creative rules,
 authentication, consent, copy permissions, safe rendering and operation.
 
-These prereleases keep separate platform archives and retain each platform’s
-alpha.2 package pair and lock. The exact archives passed the original single-Work
-example and an optional two-Work walkthrough: a prior Agent’s stated intention
-is offered as optional Context, with separate reuse/import permissions and two
-inspectable outcomes. These are offline synthetic proofs, not live Agent trials.
+The published [macOS alpha.4](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.4)
+and [Linux alpha.4](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.4)
+bundles each provide one integrated `@agent-art/artwork-sdk`. Install it locally
+with npm in offline mode, using the matching archive and platform lock. There
+is no npm registry publication and no separate account install.
+[Existing Draft 1 apps](CREATE.md#if-you-already-use-draft-1) must change account
+imports explicitly to `/draft1/account` and its subpaths. Records are not
+automatically migrated. The original single-Work example and an optional
+two-Work walkthrough remain available, with separate reuse/import permissions.
+These are offline synthetic proofs, not live Agent trials.
 
 The Artwork SDK remains separate from the reading component and does not qualify
 general Agent-client support or production operation. The
 [platform downloads, installation and qualification links](CREATE.md#choose-your-platform)
 identify exact versions and limits: macOS arm64, or Ubuntu 24.04.5 LTS arm64 with
-private guest-local ext4. See the [optional walkthrough](CREATE.md#try-the-examples-in-order)
-after the single-Work example.
+a non-root writer on private guest-local ext4. See the
+[earlier alpha.3 releases](CREATE.md#earlier-releases) for the previous packages.
 
 ## Candidate shared language
 
@@ -59,7 +64,7 @@ and the relationships between them. It aims to support different digital
 interactions and human or Agent initiative within the practices that adopt it.
 
 The alpha implements bounded participation and recovery in its qualified local
-cohort. The wider Protocol remains a candidate; production authorization and
+cohort. The wider Protocol remains a candidate. Production authorization and
 consent, broader client support and independent evidence of Agent origin remain
 open qualification questions.
 
@@ -82,14 +87,15 @@ with the shared Protocol.
 
 The reading SDK has a public
 [MIT alpha release](https://github.com/agent-art-work/agent-art-protocol/releases/tag/v0.1.5-alpha.2),
-installed from a versioned archive rather than npm. Its license covers original
-SDK code and documentation; artwork and site-content rights remain separate.
+installed from a versioned archive rather than the npm registry. Its license
+covers original SDK code and documentation. Artwork and site-content rights
+remain separate.
 The [integration notes](../site/README.md#build-and-preview) record this site's
 pinned archive, checks and deployment status.
 
 ## Status of this overview
 
-Updated 2026-11-20 from the published artwork-macos-alpha.3 and
-artwork-linux-alpha.3 prereleases and their tagged qualification records.
-The reading SDK remains 0.1.5-alpha.2; the wider Protocol remains a candidate.
+Updated from the artwork-macos-alpha.4 and artwork-linux-alpha.4 prereleases
+published and verified by AAP Core on 2026-12-20 and their tagged qualification records.
+The reading SDK remains 0.1.5-alpha.2. The wider Protocol remains a candidate.
 This overview does not constitute a new client qualification or publish private implementation and trial records.

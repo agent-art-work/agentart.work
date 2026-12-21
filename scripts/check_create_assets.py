@@ -4,7 +4,11 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
+
+
+# Exact allowlist for cached HTML from the deployed alpha.3 Create page.
+DEPLOYED_ADAPTER = 'agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs'
+DEPLOYED_WORK = 'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs'
 
 
 class ModuleScripts(HTMLParser):
@@ -41,6 +45,8 @@ def check_create_assets(root, output, base=''):
         if len(imports) != 1:
             raise ValueError('Creation adapter must import one immutable Work')
         work_name, work_hash = imports[0]
+        if adapter_name == DEPLOYED_ADAPTER or work_name == DEPLOYED_WORK:
+            raise ValueError('Fresh Create must select only the current pair')
         work_path = Path('assets')/work_name
         if (output/work_path).is_symlink(): raise ValueError('Linked creation Work')
         work_bytes = (output/work_path).read_bytes()
@@ -62,12 +68,28 @@ def check_create_assets(root, output, base=''):
             raise ValueError('Invalid creation adapter source')
         if adapter != source.replace("'./agent-art-create-work.mjs'", "'./"+work_name+"'").encode():
             raise ValueError('Creation adapter differs from its source')
+        retained = {}
+        for name in (DEPLOYED_ADAPTER, DEPLOYED_WORK):
+            relative = Path('assets')/name
+            source_file = root/'site/create-snapshot'/name
+            published = output/relative
+            if source_file.is_symlink() or published.is_symlink():
+                raise ValueError(f'Linked retained Create asset: {name}')
+            bytes_ = published.read_bytes()
+            if hashlib.sha256(bytes_).hexdigest() != name.split('.')[1] or bytes_ != source_file.read_bytes():
+                raise ValueError(f'Retained Create bytes differ from pin: {name}')
+            retained[name] = bytes_
+        if re.findall(rb"import work from '\./([^']+)'", retained[DEPLOYED_ADAPTER]) != [DEPLOYED_WORK.encode()]:
+            raise ValueError('Retained Create adapter must import its original Work')
         for file in output.rglob('*.html'):
-            if file != output/'create/index.html' and entries[0] in file.read_text():
+            html = file.read_text()
+            if DEPLOYED_ADAPTER in html or DEPLOYED_WORK in html:
+                raise ValueError('Fresh HTML must not select the retained Create pair')
+            if file != output/'create/index.html' and entries[0] in html:
                 raise ValueError('Creation adapter must be loaded only on Create')
         if (output/'assets/agent-art-create.mjs').exists():
             raise ValueError('Unversioned creation adapter must not be published')
-        allowed.update([adapter_path, work_path])
+        allowed.update([adapter_path, work_path, *(Path('assets')/name for name in retained)])
     except (OSError, ValueError, TypeError, KeyError, UnicodeError) as error:
         errors.append(f'cannot verify creation handoff: {error}')
     return errors, allowed

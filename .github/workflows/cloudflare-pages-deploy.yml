@@ -18,6 +18,9 @@ on:
       manifest_sha256:
         type: string
         required: true
+      changed_pages:
+        type: string
+        required: true
       expected_production:
         type: string
 
@@ -39,6 +42,7 @@ jobs:
       RELEASE_BRANCH: ${{ inputs.branch }}
       EXPECTED_PRODUCTION: ${{ inputs.expected_production }}
       MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+      CHANGED_PAGES: ${{ inputs.changed_pages }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -48,7 +52,9 @@ jobs:
           name: ${{ inputs.artifact_name }}
           path: local/ci-pages-release
       - name: Verify the exact release files
-        run: python3 -B scripts/check_cloudflare_release.py artifact "$RELEASE_DIRECTORY" "$MANIFEST_SHA256"
+        run: |
+          python3 -B scripts/check_cloudflare_release.py artifact "$RELEASE_DIRECTORY" "$MANIFEST_SHA256" \
+            --changed-pages "$CHANGED_PAGES"
       - name: Check the Pages environment and save the rollback ID
         id: preflight
         env:
@@ -79,4 +85,5 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B scripts/check_cloudflare_release.py verify "$RELEASE_DIRECTORY" "$MANIFEST_SHA256" "$TARGET" "$RELEASE_BRANCH" \
-            "$PRIOR_PRODUCTION" "$DEPLOYMENT_ID" "$DEPLOYMENT_URL" "$DEPLOYMENT_ENVIRONMENT" "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+            "$PRIOR_PRODUCTION" "$DEPLOYMENT_ID" "$DEPLOYMENT_URL" "$DEPLOYMENT_ENVIRONMENT" "$GITHUB_SHA" \
+            --changed-pages "$CHANGED_PAGES" | tee -a "$GITHUB_STEP_SUMMARY"

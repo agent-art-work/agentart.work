@@ -2,14 +2,19 @@
 
 ## Current position
 
-**The December 21, 2026 release shipped Artwork SDK alpha.4 documentation.**
-[PR #38](https://github.com/agent-art-work/agentart.work/pull/38) merged as
-[`24d02bee`](https://github.com/agent-art-work/agentart.work/commit/24d02bee2a9d9360bd422472857849d1323343bd).
-The [release run](https://github.com/agent-art-work/agentart.work/actions/runs/50784108846)
-verified the same 131-file build in Preview and Production with browser
-collection **OFF**.
+**December 26, 2026 · [PR #39](https://github.com/agent-art-work/agentart.work/pull/39)
+is live with browser collection OFF.** The [release run](https://github.com/agent-art-work/agentart.work/actions/runs/51891900632)
+promoted the same 131-file build of [`29503d18`](https://github.com/agent-art-work/agentart.work/commit/29503d180481b8635eff3b7385fb1366a10690eb)
+through Preview and Production. Only the [Protocol page](https://agentart.work/protocol/),
+its [JSON export](https://agentart.work/documents/docs-protocol.json) and the
+[Agent index](https://agentart.work/agent-index.json) changed. All 31 served
+checks passed, including four separate checks of the page and export.
+The previous OFF release remains available for rollback.
 
-- [Create](https://agentart.work/create/) leads with Porch Light and links to
+- The [December 21 release](https://github.com/agent-art-work/agentart.work/actions/runs/50784108846)
+  shipped Artwork SDK alpha.4 documentation in [PR #38](https://github.com/agent-art-work/agentart.work/pull/38)
+  at [`24d02bee`](https://github.com/agent-art-work/agentart.work/commit/24d02bee2a9d9360bd422472857849d1323343bd).
+  [Create](https://agentart.work/create/) leads with Porch Light and links to
   both platform bundles. Keep the alpha.3 Create assets for cached HTML.
   Ask your Agent still uses Reading SDK `0.1.5-alpha.2`. The manifesto remains
   locked. Off Grid is the site logo and ꜳ is the shared Agent Art symbol.
@@ -17,9 +22,10 @@ collection **OFF**.
   Both pull request checks, `Cloudflare Pages build` and `GitHub Pages build`,
   still verify changes to `main`. Merging does not deploy the site.
 - For the next change, [build and check locally](site/README.md#build-and-preview-commands).
-  Any release needs separate approval. Follow the [release and recovery procedure](delivery/cloudflare-pages/RELEASE.md)
-  to confirm the active rollback target, collection settings and new artifact
-  before promotion.
+  Before a separately approved release, [compare the two OFF manifests](delivery/cloudflare-pages/RELEASE.md#changed-page-checks)
+  and review the additional URLs. Verify that the previous manifest and
+  active rollback target belong to the same release. Confirm collection
+  remains OFF in both environments before promotion.
 
 This repository owns the website and Blog. The [Protocol repository](https://github.com/agent-art-work/agent-art-protocol)
 owns the SDKs and their releases. The [v2.0.0 tag](https://github.com/agent-art-work/agentart.work/releases/tag/v2.0.0)

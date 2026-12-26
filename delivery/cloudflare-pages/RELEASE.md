@@ -81,8 +81,9 @@ approval.
    delivery. With separate Production authorization, dispatch from `main`
    with `target=production`, the active OFF deployment ID as
    `expected_production`, and the reviewed OFF manifest SHA-256 as
-   `expected_manifest_sha256`. That run stages its own build and waits for the
-   Production approval.
+   `expected_manifest_sha256`. Supply the [previous OFF manifest and its
+   digest](#changed-page-checks) from the same record as the rollback ID.
+   That run stages its own build and waits for the Production approval.
    Confirm the Preview receipt and rollback ID before releasing the job.
 4. Keep the previous successful Production deployment and a durable copy of
    its artifact and manifest. The workflow's temporary artifact retention
@@ -93,6 +94,50 @@ If upload or readback fails, inspect the provider's active deployment before
 any reuse or retry. A succeeded upload with failed readback may already be
 serving. Use the recorded rollback ID and the approved recovery procedure
 when recovery is needed.
+
+## Changed-page checks
+
+Use the `manifest.json` retained from the **active** OFF release, including
+after a rollback. Compare its SHA-256 and deployment ID together against
+the release record. The workflow checks the supplied digest and asks Pages
+for the active ID before each upload. Pages does not attest that the supplied
+manifest belongs to that ID. Keep the original file including its final newline.
+
+To see the additional requests offline, use the two checked artifact manifests
+and their independently recorded digests.
+
+```sh
+python3 -B scripts/check_cloudflare_release.py changes \
+  "$previous/manifest.json" "$previous_sha256" \
+  "$candidate/manifest.json" "$expected_manifest_sha256"
+```
+
+For an approved Production dispatch, add these GitHub CLI inputs to the
+existing target, rollback ID and candidate digest. Only the generated public
+file manifest belongs in this input. Keep private receipts and tokens out.
+
+```sh
+-F "previous_manifest=@$previous/manifest.json" \
+-f "previous_manifest_sha256=$previous_sha256"
+```
+
+The build compares the final Pages `files` maps before uploading the artifact.
+The summary lists added or changed HTML pages and `documents/*.json` exports.
+The nine fixed checks already cover Home, Create, the Agent index and the
+real missing-route 404. Each additional file gets one GET on immutable Preview
+and one on canonical Production. Directory indexes use trailing slashes and
+other HTML pages use extensionless URLs. Exact bytes, status and Cloudflare
+provenance are required. Redirects, stale bodies and rehearsal markers fail.
+Removed pages require an explicit redirect or 404 review before release.
+Assets outside the fixed checks need separate verification when relevant.
+
+Review the list and timing before approving Preview. For N additional files,
+budget 9 + N Preview reads, 9 immutable Production reads and 9 + N canonical
+reads. Only the existing immutable Production Home aliases share one possible
+extra read. Check large changes against each job's 15-minute timeout.
+Build-only and standalone Preview dispatches can supply the same two inputs
+to exercise the comparison. Without them, ordinary PR builds and standalone
+Previews retain their existing behavior.
 
 ## Recovery and hosting retirement
 

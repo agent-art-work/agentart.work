@@ -9,11 +9,10 @@ The stable website baseline is
 released and verified on agentart.work on 2026-10-25 at `34eb927`.
 The bundled Protocol SDK retains its separate `0.1.5-alpha.2` designation.
 
-The retained Pages baseline verified on 2026-11-25 defaults to collection OFF
-with public measurement controls removed. It preserves the private browser
-exclusion and the Home-only installer. The separate static GitHub recovery
-output is collector-free. See [Home measurement](analytics.md) for delivery
-and the remaining activation checks.
+The site is live only on Cloudflare Pages, including the Create alpha.4 update
+from [PR #38](https://github.com/agent-art-work/agentart.work/pull/38).
+GitHub Pages hosting has ended. The static build checks and collector-free
+recovery output remain in place. Browser collection stays OFF.
 
 Start from [AGENTS](../AGENTS.md) and [current status](../HANDOFF.md#current-position),
 then read the sources relevant to the requested website change. This is the
@@ -82,8 +81,7 @@ New navigation links do not force that scroll position.
 
 `/protocol/` renders the reviewed public summary in `docs/PROTOCOL.md`.
 `/create/` renders `docs/CREATE.md`, the artist/coding-Agent entry for the
-published `artwork-macos-alpha.4` and `artwork-linux-alpha.4` distributions
-in the local website candidate. See the current handoff for release status.
+published `artwork-macos-alpha.4` and `artwork-linux-alpha.4` distributions.
 Create follows Protocol in the top menu. Protocol and About also link to it.
 The page and its complete Markdown envelope are included in
 `agent-index.json` and `llms.txt`. Generate these from the canonical source;
@@ -269,13 +267,22 @@ Requires Node.js 22+ and Python 3.10+ for the offline checks:
 ```sh
 npm ci --ignore-scripts
 npx --no-install playwright install --only-shell chromium
-npm test
-npm run build
-npm run check:site
+npm run verify
 ```
 
-The default build uses the root path for `https://agentart.work/`. For a local
-preview at the same root path:
+`verify` runs the source checker and Python suite, rebuilds `_site/` from
+current sources, then runs the Node suite and site checker. Use
+`npm run check:site` to inspect the existing output without rebuilding it.
+
+The default build uses the root path for `https://agentart.work/`. To also
+verify project-path compatibility and leave a fresh root build afterward:
+
+```sh
+SITE_BASE_PATH=/agentart.work npm run verify
+SITE_BASE_PATH= npm run verify
+```
+
+For a local root-path preview (reuse the fresh root build or build first):
 
 ```sh
 npm run build
@@ -283,10 +290,9 @@ npm run check:site
 python3 -m http.server 8080 --bind 127.0.0.1 --directory _site
 ```
 
-Open `http://127.0.0.1:8080`. To check a project-path deployment explicitly,
-run the build and checks with `SITE_BASE_PATH=/agentart.work`; restore the default
-root build before publishing. Generated `_site/` and `node_modules/` are ignored and
-excluded from the source packaging scan; the site checker validates the output.
+Open `http://127.0.0.1:8080`. Use the root build for release. Generated `_site/`
+and `node_modules/` are excluded from the source packaging scan. The site
+checker validates the output.
 
 The build captures a 1200 × 630 light-mode PNG of the title and opening text of
 each canonical page, using its rendered styles and bundled fonts. Redirects

@@ -8,6 +8,14 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, '_site');
 const origin = 'https://agentart.work';
+const base = process.env.SITE_BASE_PATH ?? '';
+const homeUrl = `${origin}${base}/`;
+// The base prefixes public URLs, not paths inside the build output.
+function outputPath(pathname) {
+  assert.ok(pathname.startsWith(`${base}/`), `outside the site base: ${pathname}`);
+  return pathname.slice(base.length + 1);
+}
+const documentFile = pathname => outputPath(pathname) + 'index.html';
 const read = file => readFileSync(path.join(output, file), 'utf8');
 const home = read('index.html');
 const attrs = value => Object.fromEntries([...value.matchAll(/\b([\w-]+)="([^"]*)"/g)]
@@ -21,9 +29,9 @@ function loadedScripts() {
   const sources = new Map();
   const pending = scripts.filter(script => script.src).map(script => script.src);
   while (pending.length) {
-    const url = new URL(pending.pop(), origin + '/');
+    const url = new URL(pending.pop(), homeUrl);
     assert.equal(url.origin, origin, 'review new external script/import before shipping');
-    const file = url.pathname.slice(1);
+    const file = outputPath(url.pathname);
     if (sources.has(file)) continue;
     const source = read(file);
     sources.set(file, source);
@@ -37,33 +45,32 @@ function loadedScripts() {
 }
 
 test('Home site links keep ordinary document destinations and real fragment targets', () => {
-  const local = anchors.filter(anchor => new URL(anchor.href, origin).origin === origin);
+  const local = anchors.map(anchor => ({ anchor, url: new URL(anchor.href, homeUrl) }))
+    .filter(({ url }) => url.origin === origin);
   assert.ok(local.length > 8);
   const paths = new Set();
-  for (const anchor of local) {
+  for (const { anchor, url } of local) {
     assert.ok(!Object.keys(anchor).some(name => name.startsWith('on')));
-    const url = new URL(anchor.href, origin);
     assert.equal(url.search, '', 'review any new query-bearing navigation');
     if (url.hash) {
       assert.equal(anchor.href, '#main', 'Home emits only the public skip fragment');
       assert.match(home, /<main id="main">/);
     } else {
       paths.add(url.pathname);
-      const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1) + 'index.html';
-      assert.ok(existsSync(path.join(output, file)), anchor.href);
+      assert.ok(existsSync(path.join(output, documentFile(url.pathname))), anchor.href);
       assert.doesNotMatch(anchor.href, /private|auth|session/i);
     }
   }
   assert.deepEqual([...paths].sort(), ['/', '/about/', '/agent-art/', '/ask-your-agent/',
-    '/blog/', '/create/', '/protocol/', '/works/']);
+    '/blog/', '/create/', '/protocol/', '/works/'].map(route => base + route));
   assert.match(home, /<footer[^>]* id="articles">/, 'retain the existing /#articles bookmark');
   assert.doesNotMatch(home, /<base\b|\bonclick\s*=/i);
 });
 
 test('every emitted Home-linked document remains OFF and has no Home collector insertion', () => {
-  const paths = new Set(anchors.map(anchor => new URL(anchor.href, origin))
+  const paths = new Set(anchors.map(anchor => new URL(anchor.href, homeUrl))
     .filter(url => url.origin === origin && !url.hash).map(url => url.pathname));
-  const files = ['404.html', ...[...paths].map(route => route === '/' ? 'index.html' : route.slice(1) + 'index.html')];
+  const files = ['404.html', ...[...paths].map(documentFile)];
   for (const file of files) {
     const html = read(file);
     const config = html.match(/<script type="application\/json" id="analytics-config">(.*?)<\/script>/);

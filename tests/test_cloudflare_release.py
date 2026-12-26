@@ -89,6 +89,67 @@ class CloudflareReleaseTests(unittest.TestCase):
                   self.assertRaisesRegex(ValueError, error)):
                 release.preflight_release("production", "main", self.prior_id)
 
+    def test_promotion_checks_the_baseline_before_preview_upload(self):
+        with patch.object(release, "pages_api", return_value=self.project) as read:
+            self.assertEqual(release.preflight_release("preview", "ci-12-1", ""), self.prior_id)
+            self.assertEqual(release.preflight_release("preview", "ci-12-1", self.prior_id), self.prior_id)
+            with self.assertRaisesRegex(ValueError, "approved rollback ID"):
+                release.preflight_release("preview", "ci-12-1", "different")
+            self.assertEqual(read.call_args_list, [call()] * 3)
+
+    def test_changed_pages_use_final_bytes_not_source_or_fixed_checks(self):
+        old = dict.fromkeys((*release.FIXED_PAGES, "protocol/index.html", "documents/docs-protocol.json",
+                             "unchanged/index.html", "assets/font.woff2", "_routes.json"), "old")
+        self.assertEqual(release.changed_pages(old, old), [])
+        new = dict.fromkeys(old, "new")
+        new["unchanged/index.html"] = "old"
+        names = release.changed_pages(old, new)
+        self.assertEqual(names, ["documents/docs-protocol.json", "protocol/index.html"])
+        self.assertEqual(release.checked_routes(names, new), {
+            "/protocol/": ("protocol/index.html", 200),
+            "/documents/docs-protocol.json": ("documents/docs-protocol.json", 200),
+        })
+        for name in names + ["blog/index.html", "projects/a/studies/1-test.html", "templates/project.html"]:
+            with self.subTest(name=name):
+                self.assertEqual(release.changed_pages(old, {**old, name: "new"}), [name])
+        self.assertEqual(release.page_routes({"templates/project.html": "new"}),
+                         {"templates/project.html": "/templates/project"})
+        with self.assertRaisesRegex(ValueError, "Removed pages"):
+            release.changed_pages(old, {"protocol/index.html": "new"})
+
+    def test_changed_pages_reject_unsafe_paths_collisions_and_unreviewed_members(self):
+        for name in ("../outside.html", "/absolute.html", "a%2fb.html", "a//b.html",
+                     "documents/../private.json", "a?query.html", "a#frag.html",
+                     "https://example.test/x.html", "agentart-ci-missing/index.html",
+                     "create.html", "protocol.html"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                release.changed_pages({}, {"protocol/index.html": "a", name: "b"})
+        files = {"protocol/index.html": "a", "assets/private.js": "b"}
+        for names in (None, {}, "protocol/index.html", [1], ["protocol/index.html"] * 2,
+                      ["assets/private.js"], ["unknown/index.html"], ["index.html"], ["404.html"]):
+            with self.subTest(names=names), self.assertRaisesRegex(ValueError, "Invalid changed-page"):
+                release.checked_routes(names, files)
+
+    def test_previous_manifest_requires_exact_off_inventory(self):
+        digest = "a" * 64
+        files = dict.fromkeys((*release.FIXED_PAGES, "_worker.js", "_routes.json", "_headers", ".nojekyll"), digest)
+        manifest = dict(schema="agentart.pages-off.local.v1", collection="OFF", files=files, source={})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "previous.json"
+            raw = json.dumps(manifest).encode()
+            path.write_bytes(raw)
+            self.assertEqual(release.read_manifest(path, hashlib.sha256(raw).hexdigest()), files)
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                release.read_manifest(path, "b" * 64)
+            for override in ({"collection": "ON"}, {"schema": "wrong"}, {"files": {}},
+                             {"files": {**files, "protocol/index.html": "bogus"}}):
+                path.write_text(json.dumps({**manifest, **override}))
+                with self.subTest(override=override), self.assertRaises(ValueError):
+                    release.read_manifest(path, hashlib.sha256(path.read_bytes()).hexdigest())
+            path.write_bytes(b'{"files":{},' + raw[1:])
+            with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
+                release.read_manifest(path, hashlib.sha256(path.read_bytes()).hexdigest())
+
     def test_verified_artifact_rejects_manifest_file_and_inventory_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -196,7 +257,7 @@ class CloudflareReleaseTests(unittest.TestCase):
             self.assertEqual(read.call_count, attempts)
             wait.assert_called_once_with(5)
 
-    def test_only_immutable_production_receives_the_alias_recheck(self):
+    def test_changed_pages_go_to_preview_and_canonical_only_and_alias_retry_stays_immutable(self):
         deployment_id = "abcdabcd-0000-4000-8000-000000000002"
         for target, branch in (("preview", "ci-12-1"), ("production", "main")):
             args = SimpleNamespace(
@@ -207,17 +268,51 @@ class CloudflareReleaseTests(unittest.TestCase):
             deployed = self.snapshot(deployment_id, target, branch)
             active = deployment_id if target == "production" else self.prior_id
             project = {**self.project, "canonical_deployment": {"id": active}}
-            files = {}
+            pages = ["protocol/index.html"]
+            files = {pages[0]: "fixture"}
             with (self.subTest(target=target),
                   patch.object(release, "pages_api", side_effect=[deployed, project]),
                   patch.object(release, "check_served") as check):
-                release.verify_deployment(args, files)
+                release.verify_deployment(args, files, pages)
 
-            expected = [call(self.fixture_origin, files, production=False,
-                             retry_alias_404=target == "production")]
             if target == "production":
-                expected.append(call(release.SITE, files, production=True))
+                expected = [call(self.fixture_origin, files, production=False, retry_alias_404=True),
+                            call(release.SITE, files, production=True, extra_pages=pages)]
+            else:
+                expected = [call(self.fixture_origin, files, production=False, extra_pages=pages)]
             self.assertEqual(check.call_args_list, expected)
+
+    def test_changed_responses_must_match_once_and_stop_on_first_error(self):
+        pages = ["protocol/index.html", "documents/docs-protocol.json"]
+        home = release.OFF_CONFIG + b'{"countryEligible":false}'
+        data = {"index.html": home, "create/index.html": b"create", "404.html": b"missing",
+                "agent-index.json": b"index", pages[0]: b"protocol", pages[1]: b"json",
+                f"assets/agent-art-create.{'a' * 64}.mjs": b"module",
+                f"assets/agent-art-create-work.{'b' * 64}.mjs": b"work"}
+        files = {key: hashlib.sha256(body).hexdigest() for key, body in data.items()}
+        common = {**self.cloudflare, "CDN-Cache-Control": "no-store", "CF-Cache-Status": "DYNAMIC",
+                  "Cache-Control": "private, no-store, no-transform"}
+        fixed = [({**common, "Location": "/"}, b"")] + [(common, body) for body in
+                 (home, home, home, b"create", b"index", b"missing", b"work", b"module")]
+        for production, origin in ((False, self.fixture_origin), (True, release.SITE)):
+            first, second = origin + "/protocol/", origin + "/documents/docs-protocol.json"
+            for extra, error, count in (
+                ([(common, b"protocol"), (common, b"json")], None, 11),
+                ([(common, b"stale")], "Served bytes differ", 10),
+                ([(common, b"protocol"), (common, b"wrong")], "Served bytes differ", 11),
+                ([({}, b"protocol")], "provenance", 10),
+                ([({**common, release.REHEARSAL_HEADER: "present"}, b"protocol")], "Rehearsal marker", 10),
+                ([ValueError("HTTP 308")], "HTTP 308", 10),
+            ):
+                with (self.subTest(production=production, error=error, count=count),
+                      patch.object(release, "request", side_effect=fixed + extra) as read):
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error):
+                            release.check_served(origin, files, production, extra_pages=pages)
+                    else:
+                        release.check_served(origin, files, production, extra_pages=pages)
+                    self.assertEqual(read.call_count, count)
+                    self.assertEqual(read.call_args_list[9:], [call(first, 200), call(second, 200)][:count - 9])
 
     def test_served_version_requires_exact_bytes_and_off_cache_headers(self):
         common = {"CF-Ray": "fixture", "Server": "cloudflare",

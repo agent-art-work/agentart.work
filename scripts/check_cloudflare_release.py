@@ -12,8 +12,10 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 if __package__:
+    from .check import unique_object
     from .check_create_assets import DEPLOYED_ADAPTER, DEPLOYED_WORK
 else:
+    from check import unique_object
     from check_create_assets import DEPLOYED_ADAPTER, DEPLOYED_WORK
 
 PROJECT = "agentart-work"
@@ -28,6 +30,7 @@ REHEARSAL_HEADER = "x-agentart-off-rehearsal"
 ANALYTICS_MARKERS = (b"data-cf-beacon", b"cloudflareinsights.com", b"site-privacy", b"data-analytics-action")
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 CREATION_MODULE = re.compile(r"assets/agent-art-create(-work)?\.[0-9a-f]{64}\.mjs")
+FIXED_PAGES = {"index.html", "create/index.html", "404.html", "agent-index.json"}
 REQUEST_TIMEOUT = 12
 PRODUCTION_ALIAS_RETRY_DELAY = 5
 PRODUCTION_ALIAS_RETRY_WINDOW = 18
@@ -55,14 +58,24 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def read_manifest(path, expected_hash):
+    data = path.read_bytes()
+    require(sha256(data).hexdigest() == expected_hash, "Artifact manifest digest mismatch")
+    manifest = json.loads(data, object_pairs_hook=unique_object)
+    require(isinstance(manifest, dict) and manifest.get("schema") == "agentart.pages-off.local.v1"
+            and manifest.get("collection") == "OFF", "Invalid OFF release manifest")
+    files = manifest.get("files")
+    require(isinstance(files, dict) and FIXED_PAGES <= files.keys()
+            and {"_worker.js", "_routes.json", "_headers", ".nojekyll"} <= files.keys()
+            and all(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+                    for value in files.values()), "Invalid Pages file inventory")
+    return files
+
+
 def verify_artifact(directory, expected_hash):
     require({entry.name for entry in directory.iterdir()} == {"_site", "manifest.json"},
             "Unexpected file alongside the Pages artifact")
-    data = (directory / "manifest.json").read_bytes()
-    require(sha256(data).hexdigest() == expected_hash, "Artifact manifest digest mismatch")
-    manifest = json.loads(data)
-    require(manifest.get("schema") == "agentart.pages-off.local.v1"
-            and manifest.get("collection") == "OFF", "Invalid OFF release manifest")
+    files = read_manifest(directory / "manifest.json", expected_hash)
     root = directory / "_site"
     require(root.is_dir() and not root.is_symlink(), "Missing or linked Pages directory")
     actual = {}
@@ -70,10 +83,7 @@ def verify_artifact(directory, expected_hash):
         require(not file.is_symlink(), "Linked file in Pages artifact")
         if file.is_file():
             actual[file.relative_to(root).as_posix()] = sha256(file.read_bytes()).hexdigest()
-    require(actual == manifest.get("files"), "Pages file set or file digest changed")
-    require({"index.html", "404.html", "create/index.html", "agent-index.json",
-             "_worker.js", "_routes.json", "_headers", ".nojekyll"} <= actual.keys(),
-            "Incomplete Pages artifact")
+    require(actual == files, "Pages file set or file digest changed")
     home = (root / "index.html").read_bytes()
     require(OFF_CONFIG in home and b'{"countryEligible":false}' in home,
             "Packaged Home measurement is not OFF")
@@ -86,6 +96,43 @@ def verify_artifact(directory, expected_hash):
                     f"Unexpected public analytics marker in {name}")
     print(f"OFF artifact verified: {len(actual)} files, manifest {expected_hash}", file=sys.stderr)
     return actual
+
+
+def page_routes(files):
+    """Only derive public paths from package members, never accept a URL as input."""
+    routes = {}
+    seen = {"/agentart-ci-missing", "/create"}
+    for name in sorted(files.keys() - FIXED_PAGES):
+        if name.endswith(".html"):
+            require(re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html", name),
+                    "Unsafe HTML page path")
+            # Pages serves directory indexes with a slash and other HTML without .html.
+            path = name.removesuffix("index.html" if name.endswith("/index.html") else ".html")
+        elif name.startswith("documents/") and name.endswith(".json"):
+            require(re.fullmatch(r"documents/[A-Za-z0-9_-]+\.json", name),
+                    "Unsafe document path")
+            path = name
+        else:
+            continue
+        route = "/" + path
+        require(route.rstrip("/") not in seen, f"Conflicting Pages route: {route}")
+        seen.add(route.rstrip("/"))
+        routes[name] = route
+    return routes
+
+
+def changed_pages(previous, files):
+    pages = page_routes(files)
+    removed = page_routes(previous).keys() - pages.keys()
+    require(not removed, f"Removed pages need a redirect or 404 review: {sorted(removed)}")
+    return [name for name in pages if previous.get(name) != files[name]]
+
+
+def checked_routes(names, files):
+    pages = page_routes(files)
+    require(isinstance(names, list) and all(isinstance(n, str) and n in pages for n in names)
+            and len(set(names)) == len(names), "Invalid changed-page selection")
+    return {pages[name]: (name, 200) for name in names}
 
 
 def request(url, expected_status=200, token=None, *, timeout=REQUEST_TIMEOUT):
@@ -171,8 +218,9 @@ def verify_snapshot(deployed, deployment_id, target, branch, commit=None):
 
 def preflight_release(target, branch, expected_production):
     active = verify_project(pages_api(), target, branch)
-    if target == "production":
+    if target == "production" or expected_production:
         require(active == expected_production, "Production has moved from the approved rollback ID")
+    if target == "production":
         verify_snapshot(pages_api(f"/deployments/{active}"), active, "production", "main")
     return active
 
@@ -205,7 +253,7 @@ class HomeAliasReadiness:
             return result
 
 
-def check_served(origin, files, production, *, retry_alias_404=False):
+def check_served(origin, files, production, *, retry_alias_404=False, extra_pages=()):
     routes = {
         "/": ("index.html", 200), "/?ops_m72_off=1": ("index.html", 200),
         "/index.html?ops_m72_off=1": ("index.html", 200),
@@ -223,6 +271,8 @@ def check_served(origin, files, production, *, retry_alias_404=False):
     require(len(current) == 2 and {CREATION_MODULE.fullmatch(name)[1] for name in current}
             == {None, "-work"}, "Missing or extra immutable Create modules")
     routes.update({f"/{name}": (name, 200) for name in sorted(current)})
+    if extra_pages:
+        routes.update(checked_routes(extra_pages, files))
     readiness = HomeAliasReadiness(origin, retry_alias_404 and not production)
     headers, _ = readiness.read("/index.html", 308)
     require(headers.get("Location") == "/" and headers.get("CF-Ray")
@@ -230,7 +280,8 @@ def check_served(origin, files, production, *, retry_alias_404=False):
             "Unexpected Home alias redirect")
     print("- `/index.html` returned the no-store Home redirect")
     for route, (file, status) in routes.items():
-        start = monotonic() if production and route in {"/create/", "/agentart-ci-missing/"} else None
+        start = monotonic() if file in extra_pages or (
+            production and route in {"/create/", "/agentart-ci-missing/"}) else None
         headers, body = readiness.read(route, status)
         require(headers.get("CF-Ray") and headers.get("Server", "").lower() == "cloudflare",
                 f"Missing Cloudflare provenance for {route}")
@@ -269,7 +320,7 @@ def check_served(origin, files, production, *, retry_alias_404=False):
         print(f"- `{route}` returned HTTP {status} with exact artifact bytes")
 
 
-def verify_deployment(args, files):
+def verify_deployment(args, files, extra_pages=()):
     require(UUID.fullmatch(args.deployment_id)
             and args.deployment_environment.lower() == args.target, "Unexpected deployment receipt")
     origin = f"https://{args.deployment_id[:8]}.{PAGES_HOST}"
@@ -281,9 +332,11 @@ def verify_deployment(args, files):
             "Unexpected active Production deployment")
     print(f"{args.target.title()} deployment: {origin} (`{args.deployment_id}`)")
     print(f"Source: `{args.commit}` · manifest: `{args.manifest_sha256}`")
-    check_served(origin, files, production=False, retry_alias_404=args.target == "production")
     if args.target == "production":
-        check_served(SITE, files, production=True)
+        check_served(origin, files, production=False, retry_alias_404=True)
+        check_served(SITE, files, production=True, extra_pages=extra_pages)
+    else:
+        check_served(origin, files, production=False, extra_pages=extra_pages)
 
 
 def main():
@@ -293,10 +346,16 @@ def main():
         sub = commands.add_parser(command)
         sub.add_argument("directory", type=Path)
         sub.add_argument("manifest_sha256")
+        sub.add_argument("--changed-pages", type=json.loads, default=[])
         if command == "verify":
             for name in ("target", "branch", "prior_production", "deployment_id",
                          "deployment_url", "deployment_environment", "commit"):
                 sub.add_argument(name)
+    plan = commands.add_parser("changes")
+    plan.add_argument("previous_manifest", type=Path)
+    plan.add_argument("previous_sha256")
+    plan.add_argument("manifest", type=Path)
+    plan.add_argument("manifest_sha256")
     preflight = commands.add_parser("preflight")
     for name in ("target", "branch", "expected_production"):
         preflight.add_argument(name)
@@ -304,10 +363,21 @@ def main():
     try:
         if args.command == "preflight":
             print(preflight_release(args.target, args.branch, args.expected_production))
+        elif args.command == "changes":
+            previous = read_manifest(args.previous_manifest, args.previous_sha256)
+            files = read_manifest(args.manifest, args.manifest_sha256)
+            names = changed_pages(previous, files)
+            routes = checked_routes(names, files)
+            print(f"Previous OFF manifest: `{args.previous_sha256}`", file=sys.stderr)
+            print(f"Additional checks per selected origin: {len(routes)}", file=sys.stderr)
+            for route in routes:
+                print(f"- `{route}`", file=sys.stderr)
+            print(json.dumps(names, separators=(",", ":")))
         else:
             files = verify_artifact(args.directory, args.manifest_sha256)
+            checked_routes(args.changed_pages, files)
             if args.command == "verify":
-                verify_deployment(args, files)
+                verify_deployment(args, files, args.changed_pages)
     except (ValueError, OSError, URLError) as error:
         parser.exit(1, f"{error}\n")
 

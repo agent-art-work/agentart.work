@@ -18,19 +18,15 @@ these and other artists' works with attribution; Blog remains the publication
 for articles and studies. Artwork ownership and operation stay with the artists.
 See the [ownership boundary](docs/ORGANIZATION_AND_SPLIT.md#source-of-truth-and-builder-artists-2026-10-23).
 
-**Stable release:** [v2.0.0](https://github.com/agent-art-work/agentart.work/releases/tag/v2.0.0)
-was published on 2026-10-25 at commit `34eb927` and is deployed at
-[agentart.work](https://agentart.work/). The approved manifesto, definition,
-Works showroom, Protocol and Ask your Agent are part of the released website.
-Blog remains accessible in the footer, preserving its articles and historical URLs.
-The website release is stable; the bundled Protocol SDK remains `0.1.5-alpha.2`.
-See [current status](HANDOFF.md#current-position) for verification and follow-up work.
+**Website releases.** Cloudflare Pages hosts [agentart.work](https://agentart.work/).
+The [v2.0.0 tag](https://github.com/agent-art-work/agentart.work/releases/tag/v2.0.0)
+records the October 2026 release. See the [current handoff](HANDOFF.md#current-position)
+for the latest verified deployment and the release procedure.
 
-[Make a work with your Agent](docs/CREATE.md) introduces the separately published
-`artwork-macos-alpha.4` and `artwork-linux-alpha.4` SDK prereleases, starting with
-Porch Light alongside platform downloads, qualification limits and earlier examples.
-See the handoff for local website status. The site's reading SDK and assets
-remain unchanged.
+[Make a work with your Agent](docs/CREATE.md) starts with Porch Light and links
+to the macOS and Linux Artwork SDK alpha.4 prereleases, their platform limits
+and earlier examples. [Ask your Agent](docs/ASK_YOUR_AGENT.md) uses the separate
+Reading SDK `0.1.5-alpha.2`.
 
 Agent Art Work is the umbrella; **Blog** replaces the Lab as the public
 publication section. The repository was renamed from
@@ -119,7 +115,12 @@ A record date is not a freshness guarantee or authority to resume an old trial.
 
 ## Check this repository
 
-Requires Python 3.10+ standard library only:
+For a fresh website build, tests and verification of the exported documents,
+follow the [one-time setup](site/README.md#build-and-preview-commands) and run
+`npm run verify`. To inspect an existing `_site/` without rebuilding it, run
+`npm run check:site`.
+
+For just the source checks and Python tests, use Python 3.10+:
 
 ```sh
 python3 -B scripts/check.py

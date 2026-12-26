@@ -8,7 +8,8 @@
   "scripts": {
     "build": "node scripts/build-site.mjs",
     "test": "node --test tests/test_*.mjs",
-    "check:site": "python3 -B scripts/check_site.py"
+    "check:site": "python3 -B scripts/check_site.py",
+    "verify": "python3 -B scripts/check.py && python3 -B -m unittest discover -s tests && npm run build && npm test && npm run check:site"
   },
   "dependencies": {
     "@agent-art/protocol": "file:vendor/agent-art-protocol-0.1.5-alpha.2.tgz",

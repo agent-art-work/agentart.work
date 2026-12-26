@@ -44,10 +44,14 @@ and [Linux alpha.4](https://github.com/agent-art-work/agent-art-protocol/release
 bundles each provide one integrated `@agent-art/artwork-sdk`. Install it locally
 with npm in offline mode, using the matching archive and platform lock. There
 is no npm registry publication and no separate account install.
-[Existing Draft 1 apps](CREATE.md#if-you-already-use-draft-1) must change account
-imports explicitly to `/draft1/account` and its subpaths. Records are not
-automatically migrated. The original single-Work example and an optional
-two-Work walkthrough remain available, with separate reuse/import permissions.
+
+If you already use Draft 1, keep your reviewed packages and lockfile until
+you [test the upgrade in a separate copy](CREATE.md#if-you-already-use-draft-1).
+In that copy, move account imports to `@agent-art/artwork-sdk/draft1/account`
+and its subpaths. Installing alpha.4 does not migrate records.
+
+The original single-Work example and an optional two-Work walkthrough remain
+available, with separate reuse/import permissions.
 These are offline synthetic proofs, not live Agent trials.
 
 The Artwork SDK remains separate from the reading component and does not qualify

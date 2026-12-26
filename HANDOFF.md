@@ -1,17 +1,29 @@
 # Agent Art Work handoff
 
-[Agent Art Work v2.0.0](https://github.com/agent-art-work/agentart.work/releases/tag/v2.0.0)
-is the stable website release, published on 2026-10-25 at commit
-`34eb92745d39e192f16719f7a6926784f697592d` and deployed at
-[agentart.work](https://agentart.work/). The approved manifesto remains locked.
-The released site includes the manifesto-led home, separate definition, Works
-showroom, Protocol, Ask your Agent, About and Blog. Blog remains in the footer;
-the top bar contains Agent Art, Protocol, Works, GitHub and X.
+## Current position
 
-This repository owns website maintenance and Blog publishing. The separate
-protocol repository retains SDK implementation and release ownership. The
-website's bundled Reading SDK remains `0.1.5-alpha.2`. Earlier candidate and local-only entries
-below describe prior stages, not outstanding release work.
+**The December 21, 2026 release shipped Artwork SDK alpha.4 documentation.**
+[PR #38](https://github.com/agent-art-work/agentart.work/pull/38) merged as
+[`24d02bee`](https://github.com/agent-art-work/agentart.work/commit/24d02bee2a9d9360bd422472857849d1323343bd).
+The [release run](https://github.com/agent-art-work/agentart.work/actions/runs/50784108846)
+verified the same 131-file build in Preview and Production with browser
+collection **OFF**.
+
+- [Create](https://agentart.work/create/) leads with Porch Light and links to
+  both platform bundles. Keep the alpha.3 Create assets for cached HTML.
+  Ask your Agent still uses Reading SDK `0.1.5-alpha.2`. The manifesto remains
+  locked. Off Grid is the site logo and ꜳ is the shared Agent Art symbol.
+- Cloudflare Pages is the only host. [GitHub Pages hosting ended](https://github.com/agent-art-work/agentart.work/pull/30).
+  Both pull request checks, `Cloudflare Pages build` and `GitHub Pages build`,
+  still verify changes to `main`. Merging does not deploy the site.
+- For the next change, [build and check locally](site/README.md#build-and-preview-commands).
+  Any release needs separate approval. Follow the [release and recovery procedure](delivery/cloudflare-pages/RELEASE.md)
+  to confirm the active rollback target, collection settings and new artifact
+  before promotion.
+
+This repository owns the website and Blog. The [Protocol repository](https://github.com/agent-art-work/agent-art-protocol)
+owns the SDKs and their releases. The [v2.0.0 tag](https://github.com/agent-art-work/agentart.work/releases/tag/v2.0.0)
+records the October 25, 2026 website release at `34eb927`.
 
 ## Read first
 
@@ -147,7 +159,10 @@ Both v2 candidates remain local. Future publication requires verified Agent Art
 Work v2 destinations before Inshell's new cross-site links are released, under
 the respective maintainers' release authority.
 
-## Current position
+## Website history
+
+The release above supersedes the pending steps in the December 21 review.
+Earlier entries describe the hosting and approval arrangements at the time.
 
 - 2026-12-21 website maintenance, **Create alpha.4 local review candidate**.
   Pi and Codex's overlapping work was reconciled on `codex/artwork-alpha4-docs`

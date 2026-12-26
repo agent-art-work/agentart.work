@@ -153,7 +153,15 @@ def check_agent_documents(root, base=""):
                 "contentFormat": "markdown", "content": content, "assets": [],
             }
             if document != expected_document:
-                errors.append(f"agent document differs from complete canonical source/metadata: {source}")
+                message = f"agent document differs from complete canonical source/metadata: {source}"
+                # Suggest a rebuild only when both exports agree on a different revision.
+                revision = entries.get(identifier, {}).get("revision")
+                if (isinstance(document, dict) and isinstance(revision, str)
+                        and document.get("revision") == revision != identity["revision"]
+                        and isinstance(document.get("content"), str)
+                        and revision == "sha256:" + digest(document["content"].encode("utf-8"))):
+                    message += " (index and document match a different revision. Rebuild with npm run verify)"
+                errors.append(message)
             expected_descriptor = {
                 **identity,
                 "download": {

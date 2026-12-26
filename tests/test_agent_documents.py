@@ -106,6 +106,18 @@ class AgentDocumentChecks(AgentDocumentFixture, unittest.TestCase):
         target.write_bytes(target.read_bytes()[:-10])
         self.assertTrue(any("cannot verify agent document GUIDANCE.md" in error for error in self.errors()))
 
+    def test_source_edit_after_build_reports_stale_export_without_rewriting_it(self):
+        source = "docs/PROTOCOL.md"
+        export = self.root / "_site/documents/docs-protocol.json"
+        original = export.read_bytes()
+        # A same-length edit still invalidates the document and the index.
+        path = self.root / source
+        path.write_bytes(path.read_bytes().replace(b"Observation", b"Explanation"))
+        errors = check_site(self.root, BASE)[0]
+        self.assertTrue(any(source in error and "npm run verify" in error for error in errors), errors)
+        self.assertTrue(any("descriptor metadata" in error and source in error for error in errors))
+        self.assertEqual(export.read_bytes(), original)
+
     def test_omitted_limits_fail_even_when_download_and_index_are_rehashed(self):
         target = self.root / "_site/documents/guidance.json"
         document = json.loads(target.read_bytes())
@@ -114,7 +126,9 @@ class AgentDocumentChecks(AgentDocumentFixture, unittest.TestCase):
         target.write_bytes(raw)
         self.entries[0]["download"].update(sha256=digest(raw), byteLength=len(raw))
         self.write_index()
-        self.assertTrue(any("differs from complete canonical source" in error for error in self.errors()))
+        errors = self.errors()
+        self.assertTrue(any("differs from complete canonical source" in error for error in errors))
+        self.assertFalse(any("npm run verify" in error for error in errors))
 
     def test_wrong_download_hash_is_rejected(self):
         self.entries[0]["download"]["sha256"] = "0" * 64

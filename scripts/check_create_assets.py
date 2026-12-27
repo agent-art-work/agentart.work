@@ -6,9 +6,14 @@ from pathlib import Path
 import re
 
 
-# Exact allowlist for cached HTML from the deployed alpha.3 Create page.
-DEPLOYED_ADAPTER = 'agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs'
-DEPLOYED_WORK = 'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs'
+# Oldest first so the release verifier can also identify each older artifact's active pair.
+RETAINED_PAIRS = (
+    ('agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs',
+     'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs'),  # alpha.3
+    ('agent-art-create.5bb5a1132d4d1b49da843e1b086a80e854bb130aecd307c74ecb6a6b48acae98.mjs',
+     'agent-art-create-work.a25a7cd3bd210194c458148321872e66f8a4b1f4db3e4c634749cac03948ccd3.mjs'),  # alpha.4
+)
+RETAINED_NAMES = frozenset(name for pair in RETAINED_PAIRS for name in pair)
 
 
 class ModuleScripts(HTMLParser):
@@ -41,11 +46,11 @@ def check_create_assets(root, output, base=''):
         adapter = adapter_file.read_bytes()
         if hashlib.sha256(adapter).hexdigest() != adapter_hash:
             raise ValueError('Creation adapter digest mismatch')
-        imports = re.findall(r"from './(agent-art-create-work\.([a-f0-9]{64})\.mjs)'", adapter.decode())
+        imports = re.findall(r"from '\./(agent-art-create-work\.([a-f0-9]{64})\.mjs)'", adapter.decode())
         if len(imports) != 1:
             raise ValueError('Creation adapter must import one immutable Work')
         work_name, work_hash = imports[0]
-        if adapter_name == DEPLOYED_ADAPTER or work_name == DEPLOYED_WORK:
+        if adapter_name in RETAINED_NAMES or work_name in RETAINED_NAMES:
             raise ValueError('Fresh Create must select only the current pair')
         work_path = Path('assets')/work_name
         if (output/work_path).is_symlink(): raise ValueError('Linked creation Work')
@@ -69,7 +74,7 @@ def check_create_assets(root, output, base=''):
         if adapter != source.replace("'./agent-art-create-work.mjs'", "'./"+work_name+"'").encode():
             raise ValueError('Creation adapter differs from its source')
         retained = {}
-        for name in (DEPLOYED_ADAPTER, DEPLOYED_WORK):
+        for name in RETAINED_NAMES:
             relative = Path('assets')/name
             source_file = root/'site/create-snapshot'/name
             published = output/relative
@@ -79,12 +84,13 @@ def check_create_assets(root, output, base=''):
             if hashlib.sha256(bytes_).hexdigest() != name.split('.')[1] or bytes_ != source_file.read_bytes():
                 raise ValueError(f'Retained Create bytes differ from pin: {name}')
             retained[name] = bytes_
-        if re.findall(rb"import work from '\./([^']+)'", retained[DEPLOYED_ADAPTER]) != [DEPLOYED_WORK.encode()]:
-            raise ValueError('Retained Create adapter must import its original Work')
+        for old_adapter, old_work in RETAINED_PAIRS:
+            if re.findall(rb"import work from '\./([^']+)'", retained[old_adapter]) != [old_work.encode()]:
+                raise ValueError('Retained Create adapter must import its original Work')
         for file in output.rglob('*.html'):
             html = file.read_text()
-            if DEPLOYED_ADAPTER in html or DEPLOYED_WORK in html:
-                raise ValueError('Fresh HTML must not select the retained Create pair')
+            if any(name in html for name in RETAINED_NAMES):
+                raise ValueError('Fresh HTML must not select a retained Create pair')
             if file != output/'create/index.html' and entries[0] in html:
                 raise ValueError('Creation adapter must be loaded only on Create')
         if (output/'assets/agent-art-create.mjs').exists():

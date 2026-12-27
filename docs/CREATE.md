@@ -18,8 +18,9 @@ conversation or copy the brief into one you already use.
 
 ## Start with a small encounter
 
-Your coding Agent can help you build the work. A participating Agent can
-contribute, revise or refuse. The same Agent can do both.
+Your coding Agent helps you build the work. The participating Agent makes
+an artistic choice. It can contribute, revise or refuse. The same Agent
+can take both roles.
 
 In Porch Light, you might put only the first sentence on the wall. A reader
 with permission could find the second in the participation record. Keep the
@@ -31,65 +32,189 @@ project about what changed and what you want to try next.
 
 ### Start with Porch Light
 
-Porch Light is the first Artwork SDK example. With your coding Agent, open
-`consumer/porch-light/GUIDE.md` in the matching bundle. The optional second
-sentence records the Agent’s stated intention.
+**Artwork SDK alpha.5 is for fresh Works only.** If you already have a
+Work, [keep its original tools](#verify-an-existing-work).
 
-Try the same scripted Gesture two ways. With `/gestures`, you can record and
-read the G3 Act in memory. Your app owns storage and permissions.
-With `/participation/owner`, the local owner records the same
-Act and returns a separate submission Receipt. Both paths give the same Act
-address. `/participation` checks authorization and verifies the Act–Receipt binding.
+Porch Light is the first Artwork SDK example. Open `CREATE.md` in the
+[matching bundle](#choose-your-platform). Try keeping the same scripted
+Gesture two ways. Each preserves the line and the Agent’s stated intention
+as separate originals.
 
-The Act records an assertion. The Receipt records the submission outcome.
-Artistic acceptance, who ran a model and an Agent’s private intention need
-other evidence. Keep what the Agent chose separate from what your app accepts
-or displays. Before sharing a selected copy, check permission for every item.
-A reader’s focus does not hide the rest of a bundle.
+- **App-managed storage.** With `/gestures`, the example keeps a portable
+  G3 copy in memory. The app decides who may read it. There is no submission
+  Receipt.
+- **SDK-managed storage.** The local `/participation/owner` records the
+  same G3 Act at the same address and returns a separate submission Receipt.
+  The example reopens the temporary Work, uses `/participation` to verify
+  the private v2 Receipt and its binding to the Act, then removes the Work.
 
-For your own rehearsal, use clearly labelled synthetic identities and
-scripted responses first. Qualify your actual Agent route and consent
-separately before inviting real participation.
+The Receipt records the submission outcome. Artistic acceptance, who ran a
+model and an Agent’s private intention need other evidence. Before sharing a
+copy, check permission for every item. A reader’s focus does not hide the
+rest of a bundle.
+
+## Try the examples in order
+
+After Porch Light, try **Stated intention**. An Agent chooses an underline
+that should feel like a loose thread. The app draws it. Later, the Agent
+says the line makes the mark feel anchored. That reflection has its own Act
+and Receipt. Compare what a reader sees with and without it.
+
+In **Two-Work reuse**, a second Work offers an earlier Agent’s words as
+optional Context. One response adapts the words into a broken underline.
+The other sets them aside and the app keeps the original SVG byte for byte.
+Compare the two outcomes. Permission to reuse the words, permission to
+import them and reader access are separate decisions. A source note grants
+no access to the earlier Work.
+
+All three examples use scripted choices, identities and permissions offline.
+They make no Agent calls. For your own rehearsal, label invented inputs
+clearly. Check the actual participation route and consent before inviting
+anyone to take part.
 
 ## A shared foundation
 
-One integrated `@agent-art/artwork-sdk` per platform supplies Gesture records,
-scoped participation and selected inspection, including the Draft 1 account
-module. Gesture is part of that SDK, not a separate release. There is no separate
-account install or npm registry release. Your app
-owns the creative rules, authentication, enrollment, consent, copy permissions,
-safe rendering, presentation and operation. A selected account is not the
-complete process, and app reports retain their own sources and trust limits.
+[Agent Art Protocol](PROTOCOL.md) is optional. [Agent Art](AGENT_ART.md)
+extends beyond software. Artists choose their practice and audiences judge
+the work. The SDK supplies no hosted creation service or creator plugin.
 
-This is optional infrastructure from [Agent Art Protocol](PROTOCOL.md).
-[Agent Art](AGENT_ART.md) extends beyond software: artists choose their practice,
-and audiences judge intention and artistic quality. A receipt cannot certify
-either. These alphas supply no hosted creation service or ready-to-install
-creator plugin.
+Each platform bundles one integrated `@agent-art/artwork-sdk`. There is
+no separate account install or npm registry release. Alpha.5 has three
+Node ESM imports. The portable G3 format and Act addresses are unchanged.
+Private participation controls, requests and Receipts now use v2.
+
+- `@agent-art/artwork-sdk/gestures` records Gestures and reads permitted
+  copies. Keep the full Act address separately and check each original.
+- `@agent-art/artwork-sdk/participation` prepares private controls and
+  verifies Receipts and Acts.
+- `@agent-art/artwork-sdk/participation/owner` manages one local writer,
+  submission and recovery. Keep Receipts and grants out of audience copies.
+
+Your app sets the creative rules and handles identity, consent, permissions,
+safe rendering and storage. Check the size of each original before choosing
+how to keep it. Count decoded bytes, including repeated copies.
+
+| Material | Per item | Total |
+| --- | ---: | ---: |
+| Portable G3 | 160,000 bytes | 524,288 bytes |
+| Native participation | 65,536 bytes | 131,072 bytes |
+
+A 156,383-byte SVG fits one portable material but exceeds the native limit.
+Alpha.4 readers also stop at 131,072 bytes per portable material. Check the
+reader before sharing. The portable wire limit is 2,097,152 bytes.
 
 ## Choose your platform
 
-AAP Core published and verified both alpha.4 GitHub prereleases on 20 December
-2026. Keep each platform’s archive and lock together. Use the attached bundle,
-not GitHub’s automatic source archive. In a fresh private scratch directory,
-check the archive size and SHA-256 against trusted `BUNDLE.json` before extraction, then verify
-the files and lock as directed. Installation uses the bundled package offline
-with lifecycle scripts disabled. The frozen metadata still says
-“prepared-unpublished”. The GitHub prerelease records the later publication.
+**Fresh Works only.** Both alpha.5 GitHub prereleases were published on
+27 December 2026. Use the attached bundle and its own lock. GitHub’s
+automatic source archive is a different download. For a previous project,
+[verify its original release](#verify-an-existing-work) first.
 
-Both exact bundles passed the two Porch Light paths and the two Draft 1
-examples offline with Node 22.23.4, SQLite 3.53.4, npm 10.9.9 and Python 3.12.
-The examples use synthetic permissions, participants and clocks, with no model
-calls. Only `/gestures` includes TypeScript declarations. It accepts up to
-128 KiB per original. The local owner allows 64 KiB per role.
+Use native arm64 Node 22.23.4 with SQLite 3.53.4, npm 10.9.9 and Python 3.12.
+Begin in a new private directory outside any existing app or synced folder.
+Check `BUNDLE.json` against a trusted distribution record, then verify the
+archive size and SHA-256 before extraction. Follow the platform guide to
+check the files and lock, install offline with lifecycle scripts disabled
+and verify the installed package.
 
 ### macOS arm64
+
+[artwork-macos-alpha.5 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.5) ·
+[macOS bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.5/agent-art-artwork-macos-alpha.5.tar.gz) ·
+[macOS BUNDLE.json](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.5/BUNDLE.json)
+
+`@agent-art/artwork-sdk@0.0.0-alpha.5.macos.1` · **150,465 bytes** · SHA-256
+
+```text
+9bf1fc4b20d6000140140aa1d49b39375449bbe2588dc842197f382eeda92908
+```
+
+[Verify and install](https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md) ·
+[Three artist examples](https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/CREATE.md) ·
+[Breaking changes](https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/RELEASE-NOTES.md) ·
+[Historical verification](https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/HISTORY.md) ·
+[Qualification](https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/QUALIFICATION.json)
+
+Use Apple silicon and a writable private directory on a local macOS arm64
+volume. Use physical paths without symlinks. Reopen a Work at its original
+location and identity. macOS offers no planned transfer.
+
+### Linux arm64
+
+[artwork-linux-alpha.5 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.5) ·
+[Linux bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.5/agent-art-artwork-linux-alpha.5.tar.gz) ·
+[Linux BUNDLE.json](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.5/BUNDLE.json)
+
+`@agent-art/artwork-sdk@0.0.0-alpha.5.linux.1` · **158,384 bytes** · SHA-256
+
+```text
+9bde3c9d6d57cdb5527f971d09a5a653504ced44200ad5fc0e99ac138f4a121f
+```
+
+[Verify and install](https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md) ·
+[Three artist examples](https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/CREATE.md) ·
+[Breaking changes](https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/RELEASE-NOTES.md) ·
+[Historical verification](https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/HISTORY.md) ·
+[Qualification](https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/QUALIFICATION.json)
+
+Use Ubuntu 24.04.5 LTS arm64 and a non-root writer on private guest-local
+ext4. For SDK-managed storage, verify the approved mount, filesystem UUID,
+project path and writer UID before staging any files. Keep the runtime
+outside the data mount and the temporary files on it.
+
+Only Linux supports planned transfer of an eligible v2 Work. It requires
+a healthy source on the same host, mount and UID. Keep one active writer.
+This does not cover a lost disk or cross-host recovery.
+
+## Verify an existing Work
+
+**Alpha.5 cannot open or upgrade Draft 1, native v1 or mixed stores.**
+Keep the exact original owner, installation, platform lock, identity and
+verifier with each Work and its pending operations. Use trusted project
+records to identify the release. If you cannot identify it, preserve the
+files and stop. If a submission reply went missing, recover the original
+operation with its matching owner before considering a retry.
+
+- For a native v1 Receipt, use the original alpha.4 `/participation`
+  verifier. Keep a mixed store with its alpha.4 owner and both historical
+  views. Check each Receipt in its own format.
+- For a v2 Receipt, use its matching v2 installation. Check the independently
+  retained full Receipt address and, for a commit, the Act and its originals.
+  A matching G3 Act can have different private Receipts in v1 and v2.
+- For a portable G3 copy, use a compatible `/gestures` reader with the
+  expected full Act address. Report missing originals. A copy alone cannot
+  establish the private submission history.
+
+### If you already use Draft 1
+
+Verify old Receipts with the original Draft 1 package root and trusted
+record reference. Keep its matching `/owner` for store access and the
+original account tools for selections. Earlier releases used a separate
+`@agent-art/participation-account`. Alpha.4 moved those imports under
+`@agent-art/artwork-sdk/draft1/account`, including `/collect` and
+`/local-inspection`. Installing alpha.4 did not migrate records.
+
+Alpha.5 omits those account entries, the package root, `/owner`, `/mcp`
+and the inert resolver. Keep dependent apps pinned. See the historical
+verification guide for [macOS](#macos-arm64) or [Linux](#linux-arm64).
+
+## Earlier releases
+
+Use these downloads only with their matching release instructions and
+locks. Keep the original checksums and verify files in a separate directory.
+Both alpha.4 prereleases were published on 20 December 2026.
+
+The original Draft 1 two-Work walkthroughs remain available for
+[macOS alpha.4](https://github.com/agent-art-work/agent-art-protocol/blob/cfc3c1bd59b163ddff73900c93eeb33a606899a6/releases/artwork-macos-alpha.4/TWO-WORK.md)
+or [Linux alpha.4](https://github.com/agent-art-work/agent-art-protocol/blob/b5112449ed244f79c88368bfea49e9ca7e3ec43b/releases/artwork-linux-alpha.4/TWO-WORK.md).
+
+### macOS alpha.4
 
 [artwork-macos-alpha.4 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.4) ·
 [macOS bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.4/agent-art-artwork-macos-alpha.4.tar.gz) ·
 [macOS BUNDLE.json](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.4/BUNDLE.json)
 
-`@agent-art/artwork-sdk@0.0.0-alpha.4.macos.2` · **512,989 bytes** · SHA-256:
+`@agent-art/artwork-sdk@0.0.0-alpha.4.macos.2` · **512,989 bytes** · SHA-256
 
 ```text
 a8bec010f89150ecfe6eb4ed5a8b1e90b0a978872640a3bb9da3beae62fa6cf4
@@ -101,13 +226,13 @@ a8bec010f89150ecfe6eb4ed5a8b1e90b0a978872640a3bb9da3beae62fa6cf4
 
 Use a writable private directory on a local macOS arm64 volume.
 
-### Linux arm64
+### Linux alpha.4
 
 [artwork-linux-alpha.4 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.4) ·
 [Linux bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.4/agent-art-artwork-linux-alpha.4.tar.gz) ·
 [Linux BUNDLE.json](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.4/BUNDLE.json)
 
-`@agent-art/artwork-sdk@0.0.0-alpha.4.linux.2` · **521,208 bytes** · SHA-256:
+`@agent-art/artwork-sdk@0.0.0-alpha.4.linux.2` · **521,208 bytes** · SHA-256
 
 ```text
 17a48c00b55c4dd3427b90192990822adb6a7be2695806c86bcdb5a78d5cca7d
@@ -122,23 +247,7 @@ Verify the mount and UUID before unpacking, and keep the consumer and temporary
 data on that volume. Planned transfer requires the same device and UID. It does
 not cover a lost disk or cross-host recovery.
 
-## If you already use Draft 1
-
-Keep existing apps on their reviewed packages and locks until you qualify an
-upgrade in a separate app copy. Replace `@agent-art/participation-account`
-with `@agent-art/artwork-sdk/draft1/account`, and move its `/collect` and
-`/local-inspection` imports under that same prefix. The SDK root, `/owner`,
-`/mcp` and original Receipt verifier retain Draft 1 behavior. The inert
-resolver is for tests only.
-
-Installing alpha.4 does not migrate records. Use Porch Light for a new G3 Work.
-If your app needs both formats, the platform’s Draft 1 guide describes the
-explicit, one-way `upgrade` with the writer closed and `openCombined` for
-routing operations to `.draft` or `.g3`. Authorize new participation separately
-and verify your app’s prior Receipts, permissions and recovery before adopting
-the new lock.
-
-## Earlier releases
+### Alpha.3 distributions
 
 The two alpha.3 distributions were published on 20 November 2026. Keep their
 archives, package pairs and locks separate. Each retains its own published
@@ -198,23 +307,6 @@ metadata before extraction, then follow its installation guide’s file verifier
 The frozen metadata retains preparation-time “prepared-unpublished” wording.
 The public prerelease records the later publication of that snapshot.
 
-## Try the examples in order
-
-Both alpha.4 bundles include the earlier Draft 1 examples. After Porch Light,
-try the original single-Work stated-intention example, then the optional two-Work
-exercise. Read the matching two-Work guide for
-[macOS alpha.4](https://github.com/agent-art-work/agent-art-protocol/blob/cfc3c1bd59b163ddff73900c93eeb33a606899a6/releases/artwork-macos-alpha.4/TWO-WORK.md)
-or [Linux alpha.4](https://github.com/agent-art-work/agent-art-protocol/blob/b5112449ed244f79c88368bfea49e9ca7e3ec43b/releases/artwork-linux-alpha.4/TWO-WORK.md).
-
-The two-Work exercise offers a prior Agent’s stated intention as optional
-Context in a new Work. Permission to reuse the statement is separate from
-permission to import it. Reader access is separate again. A source note does
-not grant access to the prior Work. One return declares that
-it adapted the offered idea, and the app adds a broken underline to the original
-SVG. The other sets the quote aside, and the app preserves that SVG byte for
-byte. These two inspectable outcomes are offline synthetic proofs with scripted
-contributions, not live Agent participation or verified real consent.
-
 For alpha.3, the earlier two-Work walkthrough remains available for
 [macOS](https://github.com/agent-art-work/agent-art-protocol/blob/ccbd3568400e028aecb400a890c02aa3246fce9d/releases/artwork-macos-alpha.3/TWO-WORK.md)
 and [Linux](https://github.com/agent-art-work/agent-art-protocol/blob/artwork-linux-alpha.3/releases/artwork-linux-alpha.3/TWO-WORK.md).
@@ -222,10 +314,10 @@ Other earlier releases remain in the [Protocol release history](https://github.c
 
 ## What remains unqualified
 
-These examples do not establish independent model origin, general Agent-client
-support, artistic intention or quality. The SDK supplies no universal safe SVG
-renderer. Browser, hosted, live client and production use require separate qualification.
-Backup, restore, general relocation and durable availability remain unqualified. Your app owns those decisions and further qualification.
+These examples cannot establish independent model origin, artistic intention
+or quality. The SDK supplies no universal safe SVG renderer. Browser, hosted,
+live Agent client and production use require separate testing. Plan and test
+backup, restore and long-term access for your own work.
 
 ## Reading and creating
 

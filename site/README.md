@@ -81,28 +81,25 @@ New navigation links do not force that scroll position.
 
 `/protocol/` renders the reviewed public summary in `docs/PROTOCOL.md`.
 `/create/` renders `docs/CREATE.md`, the artist/coding-Agent entry for the
-published `artwork-macos-alpha.4` and `artwork-linux-alpha.4` distributions.
+published `artwork-macos-alpha.5` and `artwork-linux-alpha.5` distributions.
 Create follows Protocol in the top menu. Protocol and About also link to it.
 The page and its complete Markdown envelope are included in
 `agent-index.json` and `llms.txt`. Generate these from the canonical source;
 do not hand-edit the exported knowledge index or document hashes.
 
-Keep the platform downloads and their commit-pinned installation, guide and
-qualification links separate. Porch Light leads with two paths to the same Act
-address, with a separate submission Receipt on the owner path. Each platform
-has one integrated local Artwork SDK and a matching lock. The alpha.3 links and
-both earlier Draft 1 examples remain available. The Create source retains the
-qualified runtime and trust limits; these are offline scripted examples, not
-live Agent trials. This website does not install the Artwork SDK or upgrade the
-reading SDK.
+For fresh Works, pair each platform's archive and lock with its own
+commit-pinned installation guide, examples, release notes, historical
+verification and qualification. Porch Light compares the same G3 Act in
+memory and in SDK-managed storage with a private v2 Receipt. Stated intention
+and Two-Work reuse are scripted too. Keep Draft 1, native v1 and mixed Works
+with their original tools. Preserve the alpha.3 and alpha.4 links.
 
 “Create with your Agent” carries the visitor’s idea into their chosen Agent
-conversation with both alpha.4 installation guides. The fallback leads to the
-matching platform sections on the page. The Artwork SDK is installed separately
-from this website. Fresh Create HTML selects only the current content-hashed
-adapter and Work. The static and Pages builds also carry the exact deployed
-alpha.3 pair from the 2026-12-12 reviewed release, pinned in
-`site/create-snapshot/`, so previously cached Create HTML can still load it.
+conversation with both alpha.5 installation guides. The fallback leads to the
+platform sections on the page. The site does not install the Artwork SDK.
+Fresh Create HTML selects only the current content-hashed adapter and Work.
+Both builds retain the exact alpha.3 and alpha.4 pairs from
+`site/create-snapshot/` so cached HTML can load its original brief.
 The static build and the Pages package both default to collection OFF. Keep the
 private exclusion preference and the reviewed public measurement cleanup. Preserve the
 current reading adapter/Work, legacy query-hash routers, retained SDK archives

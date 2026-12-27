@@ -323,8 +323,10 @@ class CloudflareReleaseTests(unittest.TestCase):
                    f"assets/agent-art-create-work.{64 * 'b'}.mjs"]
         data = {"index.html": home, "create/index.html": b"create", "404.html": b"missing",
                 "agent-index.json": b"{}", **dict.fromkeys(modules, b"work")}
-        for name in (release.DEPLOYED_ADAPTER, release.DEPLOYED_WORK):
-            data[f"assets/{name}"] = (Path(__file__).resolve().parents[1] / "site/create-snapshot" / name).read_bytes()
+        snapshots = Path(__file__).resolve().parents[1] / "site/create-snapshot"
+        alpha3, alpha4 = [[f"assets/{name}" for name in pair] for pair in release.RETAINED_PAIRS]
+        for path in alpha3 + alpha4:
+            data[path] = (snapshots / Path(path).name).read_bytes()
         inventory = {name: hashlib.sha256(content).hexdigest() for name, content in data.items()}
         origin = "http://127.0.0.1:8765"
 
@@ -341,17 +343,22 @@ class CloudflareReleaseTests(unittest.TestCase):
             return common, data[file]
 
         with patch.object(release, "request", side_effect=respond) as read:
-            retained_work = f"assets/{release.DEPLOYED_WORK}"
-            with self.assertRaisesRegex(ValueError, "altered retained Create"):
-                release.check_served(origin, {**inventory, retained_work: '0' * 64}, production=True)
-            incomplete = {name: digest for name, digest in inventory.items() if name != retained_work}
-            with self.assertRaisesRegex(ValueError, "Missing or altered retained Create"):
-                release.check_served(origin, incomplete, production=True)
+            for name in alpha3 + alpha4:
+                with self.subTest(altered=name), self.assertRaisesRegex(ValueError, "altered retained Create"):
+                    release.check_served(origin, {**inventory, name: '0' * 64}, production=True)
+            for missing in [[name] for name in alpha3 + alpha4] + [alpha3, alpha4]:
+                incomplete = {name: digest for name, digest in inventory.items() if name not in missing}
+                with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, "Missing or altered retained Create"):
+                    release.check_served(origin, incomplete, production=True)
             read.assert_not_called()
-            release.check_served(origin, inventory, production=True)
-            self.assertEqual(read.call_count, 9)
-            for name in (release.DEPLOYED_ADAPTER, release.DEPLOYED_WORK):
-                self.assertNotIn(origin + "/assets/" + name, [args[0] for args, _ in read.call_args_list])
+            for active, newer in ((alpha3, alpha4 + modules), (alpha4, modules), (modules, [])):
+                with self.subTest(active=active):
+                    read.reset_mock()
+                    files = {name: digest for name, digest in inventory.items() if name not in newer}
+                    release.check_served(origin, files, production=True)
+                    self.assertEqual(read.call_count, 9)
+                    self.assertEqual(read.call_args_list[-2:],
+                                     [call(origin + "/" + name, 200) for name in sorted(active)])
             common["CF-Cache-Status"] = "HIT"
             with self.assertRaisesRegex(ValueError, "cache status"):
                 release.check_served(origin, inventory, production=True)

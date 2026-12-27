@@ -4,12 +4,18 @@ import { lstatSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { defineWork } from '@agent-art/protocol';
 
-// One deployed alpha.3 pair for cached Create HTML. Never select it on fresh pages.
-const deployedAdapter = 'agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs';
-const deployedWork = 'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs';
+// Exact deployed files for cached Create HTML. Fresh pages use the generated pair.
+const retained = [
+  // alpha.3
+  'agent-art-create.2437cd6e6a11b42b8e187f04e81bc6d90213721ebddc6f931e69a0501a021d7e.mjs',
+  'agent-art-create-work.95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983.mjs',
+  // alpha.4
+  'agent-art-create.5bb5a1132d4d1b49da843e1b086a80e854bb130aecd307c74ecb6a6b48acae98.mjs',
+  'agent-art-create-work.a25a7cd3bd210194c458148321872e66f8a4b1f4db3e4c634749cac03948ccd3.mjs',
+];
 
 export function writeCreationAssets(root, output) {
-  for (const name of [deployedAdapter, deployedWork]) {
+  for (const name of retained) {
     const source = path.join(root, 'site/create-snapshot', name);
     if (!lstatSync(source).isFile()) throw new Error(`Invalid retained Create file: ${name}`);
     const bytes = readFileSync(source);
@@ -32,6 +38,7 @@ export function writeCreationAssets(root, output) {
   const emit = (kind, bytes) => {
     const hash = createHash('sha256').update(bytes).digest('hex');
     const file = `agent-art-create${kind === 'work' ? '-work' : ''}.${hash}.mjs`;
+    if (retained.includes(file)) throw new Error(`Fresh Create must not select a retained file: ${file}`);
     writeFileSync(path.join(output, 'assets', file), bytes);
     return file;
   };

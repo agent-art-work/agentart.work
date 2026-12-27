@@ -32,9 +32,9 @@ revisable methods for inquiries. To contribute an article or study, follow the
 participation and records. It does not define Agent Art or require artists to
 provide evidence. Reading support and an experimental artwork SDK are available.
 
-**[Make a work with your Agent](CREATE.md)** introduces the separate macOS
-and Linux Artwork SDK alpha.4 releases. Start with Porch Light, then build an
-encounter and app with your coding Agent if those tools serve your practice.
+**[Make a work with your Agent](CREATE.md)** starts with Porch Light.
+For a fresh Work, choose the macOS or Linux Artwork SDK alpha.5 bundle.
+For an existing Work, [keep the original tools](CREATE.md#verify-an-existing-work).
 
 **[Ask your Agent](ASK_YOUR_AGENT.md)** is Protocol's reading component. It
 carries a site's public reading invitation into an Agent environment you

@@ -30,36 +30,41 @@ is available today. It does not establish intentional participation in an artwor
 
 ## Available alpha: making a work
 
-**[Make a work with your Agent](CREATE.md)** introduces the experimental
-Artwork SDK for artists working with a coding Agent. Start with [**Porch Light**](CREATE.md#start-with-porch-light):
-a scripted Agent offers a line for the wall. The same Gesture gives the same G3 Act
-and address when recorded in memory via `/gestures` or submitted to the local
-`/participation/owner`. The owner records a separate Receipt of the submission
-outcome, and `/participation` checks its binding to the Act. Neither record proves
-model origin, artistic acceptance or private intention. The app still owns creative rules,
-authentication, consent, copy permissions, safe rendering and operation.
+**[Make a work with your Agent](CREATE.md)** starts with
+[Porch Light](CREATE.md#start-with-porch-light). A coding Agent helps you
+build the encounter. The participating Agent chooses a line for the wall.
+You decide whether a reader can also see the reason it gave.
 
-The published [macOS alpha.4](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.4)
-and [Linux alpha.4](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.4)
-bundles each provide one integrated `@agent-art/artwork-sdk`. Install it locally
-with npm in offline mode, using the matching archive and platform lock. There
-is no npm registry publication and no separate account install.
+Try keeping that scripted Gesture in two ways. With `/gestures`, the app
+keeps a copy in memory. With `/participation/owner`, the SDK records the
+same G3 Act at the same address and returns a separate submission Receipt.
+The example reopens the Work, verifies the Receipt against the Act with
+`/participation`, then removes the temporary Work. A Receipt records the
+submission outcome. It cannot establish artistic acceptance, model origin
+or private intention.
 
-If you already use Draft 1, keep your reviewed packages and lockfile until
-you [test the upgrade in a separate copy](CREATE.md#if-you-already-use-draft-1).
-In that copy, move account imports to `@agent-art/artwork-sdk/draft1/account`
-and its subpaths. Installing alpha.4 does not migrate records.
+[Stated intention and Two-Work reuse](CREATE.md#try-the-examples-in-order)
+explore what changes when a participant reflects on an earlier choice or
+another Work borrows words. All three examples are scripted and run offline.
+The app handles consent, authentication and safe rendering. Reuse, import
+and reader access each need their own permission.
 
-The original single-Work example and an optional two-Work walkthrough remain
-available, with separate reuse/import permissions.
-These are offline synthetic proofs, not live Agent trials.
+**Artwork SDK alpha.5 is for fresh Works only.** The
+[macOS arm64](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.5)
+and [Ubuntu 24.04.5 LTS arm64](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.5)
+prereleases each bundle one `@agent-art/artwork-sdk`. Use the
+[matching archive and lock](CREATE.md#choose-your-platform) with npm offline.
+There is no npm registry release or separate account install. Linux requires
+a non-root writer on private ext4. Only Linux supports planned transfer.
 
-The Artwork SDK remains separate from the reading component and does not qualify
-general Agent-client support or production operation. The
-[platform downloads, installation and qualification links](CREATE.md#choose-your-platform)
-identify exact versions and limits: macOS arm64, or Ubuntu 24.04.5 LTS arm64 with
-a non-root writer on private guest-local ext4. See the
-[earlier alpha.3 releases](CREATE.md#earlier-releases) for the previous packages.
+The portable G3 format is unchanged. Private controls and Receipts use v2.
+[Check the decoded size limits](CREATE.md#a-shared-foundation) before
+choosing storage. A portable copy can exceed the native submission limit.
+
+Alpha.5 cannot open or upgrade Draft 1, native v1 or mixed stores.
+[Verify an existing Work](CREATE.md#verify-an-existing-work) with its
+original owner, lock and verifier. Keep the matching
+[earlier release](CREATE.md#earlier-releases) with the Work.
 
 ## Candidate shared language
 
@@ -99,7 +104,7 @@ pinned archive, checks and deployment status.
 
 ## Status of this overview
 
-Updated from the artwork-macos-alpha.4 and artwork-linux-alpha.4 prereleases
-published and verified by AAP Core on 2026-12-20 and their tagged qualification records.
-The reading SDK remains 0.1.5-alpha.2. The wider Protocol remains a candidate.
-This overview does not constitute a new client qualification or publish private implementation and trial records.
+This overview follows the artwork-macos-alpha.5 and artwork-linux-alpha.5
+prereleases and their qualification records from December 27, 2026.
+The separate Reading SDK remains at 0.1.5-alpha.2. Support for new clients
+and production use requires separate qualification.

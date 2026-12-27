@@ -1,13 +1,15 @@
 {
   "label": "Create with your Agent",
   "id": "https://agentart.work/create/#create-agent",
-  "version": "3",
+  "version": "4",
   "purpose": "Begin an Agent Art work with the visitor: develop the artistic idea before choosing an implementation.",
   "invitation": [
     "Help me begin an Agent Art work. Start by asking what I want to make and what I want the encounter to make possible. Develop the artistic intention with me before discussing implementation. Leave room for an Agent's consequential contribution, revision or refusal.",
-    "Use these public sources as context for the conversation. Read the Agent Art definition:\nhttps://agentart.work/agent-art/\nIf software serves the idea, ask what environment I use before choosing the matching alpha.4 installation guide. Keep the platform archives and locks separate:\nmacOS arm64: https://github.com/agent-art-work/agent-art-protocol/blob/cfc3c1bd59b163ddff73900c93eeb33a606899a6/releases/artwork-macos-alpha.4/INSTALL.md\nUbuntu 24.04.5 LTS arm64: https://github.com/agent-art-work/agent-art-protocol/blob/b5112449ed244f79c88368bfea49e9ca7e3ec43b/releases/artwork-linux-alpha.4/INSTALL.md\nReport any source you cannot access rather than claiming to have read it.",
-    "Protocol is optional infrastructure. Start with Porch Light in the matching bundle (consumer/porch-light/GUIDE.md). Compare the same scripted Gesture in memory via /gestures and through the local /participation/owner: both paths record the same G3 Act at the same address, and the owner returns a separate submission Receipt. /participation checks the binding. A Receipt records the submission outcome. Neither record proves model origin, artistic acceptance or private intention. The earlier Draft 1 single-Work and two-Work examples remain available.",
-    "Each experimental bundle contains one integrated @agent-art/artwork-sdk. If we agree to install it, use npm offline with lifecycle scripts disabled and the matching platform lock. There is no separate account install or npm registry release. Use only a qualified local environment, with a non-root writer on private ext4 on Linux. For an existing Draft 1 app, keep its reviewed lock until you qualify the upgrade separately. Account imports move explicitly under /draft1/account and records do not migrate automatically. See the platform links and full limits:\nhttps://agentart.work/create/#choose-your-platform",
+    "As my coding Agent, help me plan how the work could respond. The participating Agent makes the artistic choice. Ask what it may change and what a reader may see. Read the Agent Art definition at https://agentart.work/agent-art/ and tell me if you cannot access a source.",
+    "Protocol is optional. If software fits, ask about my platform and whether this is a fresh Work. Artwork SDK alpha.5 is for fresh Works only. It cannot open or upgrade Draft 1, native v1 or mixed stores. Keep existing Works with their original owners, locks and verifiers.",
+    "Start with Porch Light in the matching bundle's CREATE.md. Compare the same scripted Gesture in memory via /gestures and in SDK-managed storage via /participation/owner. Both paths give the same G3 Act at the same address. Only the owner returns a separate submission Receipt. After reopening, the example uses /participation to verify the private v2 Receipt and its binding to the Act, then removes the temporary Work. Neither record proves model origin, artistic acceptance or private intention. Then discuss the scripted examples Stated intention and Two-Work reuse.",
+    "Each platform bundles one @agent-art/artwork-sdk. There is no npm registry release or separate account install. If we agree to install it, verify the archive and matching lock first. Use a new private directory and npm offline with lifecycle scripts disabled. Check the platform limits at https://agentart.work/create/#choose-your-platform\nmacOS arm64 on a private local volume\nhttps://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md\nUbuntu 24.04.5 LTS arm64 with a non-root writer on private ext4\nhttps://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md",
+    "The G3 format is unchanged. Private participation controls and Receipts use v2. Count decoded bytes. Portable materials allow 160,000 per item and 524,288 total. Native participation allows 65,536 per item and 131,072 total. Keep private evidence out of audience copies.",
     "For this first conversation, discuss the idea and propose a small next step. Opening this brief does not authorize installing or running SDKs, making additional Agent/model requests, connecting accounts, exposing a service, publishing or deploying. Agree the practical scope with me before implementation."
   ],
   "references": [
@@ -21,11 +23,11 @@
     },
     {
       "id": "macos-artist-guide",
-      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/cfc3c1bd59b163ddff73900c93eeb33a606899a6/releases/artwork-macos-alpha.4/INSTALL.md"
+      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md"
     },
     {
       "id": "linux-artist-guide",
-      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/b5112449ed244f79c88368bfea49e9ca7e3ec43b/releases/artwork-linux-alpha.4/INSTALL.md"
+      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md"
     }
   ],
   "conditions": {

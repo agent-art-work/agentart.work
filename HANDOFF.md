@@ -2,6 +2,15 @@
 
 ## Current position
 
+**December 27, 2026 · Artwork SDK alpha.5 is a local website candidate.**
+It builds on the [PR #41](https://github.com/agent-art-work/agentart.work/pull/41)
+merge at `3d02a462` and stays outside that pinned release. [Create](docs/CREATE.md)
+and its copyable brief cover fresh Works on both platforms. Keep existing Works
+on their original verifiers. Retain both alpha.3 and alpha.4 Create asset pairs
+for cached pages, and preserve Reading 0.1.5-alpha.2 and its predecessors.
+Review the local preview before a separate publication decision. Keep browser
+collection OFF.
+
 **December 26, 2026 · [PR #39](https://github.com/agent-art-work/agentart.work/pull/39)
 is live with browser collection OFF.** The [release run](https://github.com/agent-art-work/agentart.work/actions/runs/51891900632)
 promoted the same 131-file build of [`29503d18`](https://github.com/agent-art-work/agentart.work/commit/29503d180481b8635eff3b7385fb1366a10690eb)

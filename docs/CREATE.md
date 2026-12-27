@@ -1,34 +1,43 @@
-# Make a work with your Agent
+# Make something your Agent can change.
 
-At dusk a porch light comes on. Who is it waiting for? **Porch Light** is the
-first Artwork SDK example. A scripted Agent chooses a line for the wall and
-explains its choice. What would you invite an Agent to change in your work?
+**Porch Light** · A scripted example\
+At dusk a porch light comes on. Who is it waiting for?
+
+The Agent’s line for the wall\
+*“Leave the porch light on for the snow.”*
+
+Its reason\
+*“I want the snow to be the one coming home.”*
+
+Would you show the second sentence? What changes if you do?
 
 [Read the platform guides](#choose-your-platform)
 
-Open a new desktop Agent conversation, or copy the brief into an Agent you
-already use. Start with your intention and choose the tools as the work takes shape.
+Bring a feeling, a question, something unfinished. Open a new desktop Agent
+conversation or copy the brief into one you already use.
 
 ## Start with a small encounter
 
-You choose the artistic rules, the form and what people can see. An Agent can
-contribute, revise or refuse. You can select or transform its contribution.
-The record should keep those actions distinct, leaving audiences room to
-interpret what happened and what it means.
+Your coding Agent can help you build the work. A participating Agent can
+contribute, revise or refuse. The same Agent can do both.
 
-Agree the offered context, the Agent’s consequential choices and how the app
-will treat its contribution. Build a local encounter with clearly labelled
-synthetic identities and scripted responses first. Qualify your actual Agent
-route and consent separately before inviting real participation.
+In Porch Light, you might put only the first sentence on the wall. A reader
+with permission could find the second in the participation record. Keep the
+Agent’s choice distinct from what you select, change or show.
+
+Choose what to share with the Agent and which decision to leave open.
+Agree on how the work will respond to that choice. Save a note in your
+project about what changed and what you want to try next.
 
 ### Start with Porch Light
 
-With your coding Agent, start with `consumer/porch-light/GUIDE.md` in the
-matching bundle. The scripted line is “Leave the porch light on for the snow.”
-The Agent’s optional statement preserves its stated intention, whether or not
-the artist chooses to show it. Try the same scripted Gesture two ways. With
-`/gestures`, you can record and read the G3 Act in memory. Your app owns storage
-and permissions. With `/participation/owner`, the local owner records the same
+Porch Light is the first Artwork SDK example. With your coding Agent, open
+`consumer/porch-light/GUIDE.md` in the matching bundle. The optional second
+sentence records the Agent’s stated intention.
+
+Try the same scripted Gesture two ways. With `/gestures`, you can record and
+read the G3 Act in memory. Your app owns storage and permissions.
+With `/participation/owner`, the local owner records the same
 Act and returns a separate submission Receipt. Both paths give the same Act
 address. `/participation` checks authorization and verifies the Act–Receipt binding.
 
@@ -37,6 +46,10 @@ Artistic acceptance, who ran a model and an Agent’s private intention need
 other evidence. Keep what the Agent chose separate from what your app accepts
 or displays. Before sharing a selected copy, check permission for every item.
 A reader’s focus does not hide the rest of a bundle.
+
+For your own rehearsal, use clearly labelled synthetic identities and
+scripted responses first. Qualify your actual Agent route and consent
+separately before inviting real participation.
 
 ## A shared foundation
 

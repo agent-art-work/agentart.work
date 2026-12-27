@@ -653,7 +653,9 @@ test('manifesto, definition and public explanations are complete indexed documen
 
 test('the artwork creation entry is discoverable without replacing the reading component', () => {
   const page = read('_site/create/index.html');
-  assert.equal(text(one(page, 'h1').inner), 'Make a work with your Agent');
+  const title = 'Make something your Agent can change.';
+  assert.equal(text(one(page, 'h1').inner), title);
+  assert.match(page, /id="make-a-work-with-your-agent"/, 'the original Create fragment still works');
   assert.equal(elements(page, 'article', 'overview-page').length, 1);
   assert.equal(elements(page, 'aside', 'toc').length, 0);
   for (const route of ['protocol/', 'about/', 'ask-your-agent/']) {
@@ -662,11 +664,21 @@ test('the artwork creation entry is discoverable without replacing the reading c
   }
   const active = elements(one(page, 'nav', 'site-nav').inner, 'a').filter(a => a.attrs['aria-current'] === 'page');
   assert.deepEqual(active.map(a => a.attrs.href), [`${base}/create/`]);
-  assert.ok(read('_site/llms.txt').includes(`[Make a work with your Agent](${base}/documents/docs-create.json)`));
+  assert.ok(read('_site/llms.txt').includes(`[${title}](${base}/documents/docs-create.json)`));
   assert.equal(elements(page, 'section', 'site-reading').length, 1);
   const index = JSON.parse(read('_site/agent-index.json'));
+  assert.equal(index.documents.find(d => d.id === 'docs-create').title, title);
   assert.ok(index.documents.some(d => d.id === 'docs-ask-your-agent'));
   assert.ok(index.documents.some(d => d.id === 'docs-agent-access'));
+});
+
+test('Create shows the scripted line and its explanation before the Agent handoff', () => {
+  const prose = one(read('_site/create/index.html'), 'div', 'prose').inner;
+  const action = prose.indexOf('<div class="create-agent-action">');
+  assert.ok(action > 0 && action < prose.indexOf('id="start-with-a-small-encounter"'));
+  const opening = text(prose.slice(0, action));
+  assert.match(opening, /Porch Light · A scripted example.*Who is it waiting for\?/);
+  assert.match(opening, /“Leave the porch light on for the snow\.”.*“I want the snow to be the one coming home\.”.*Would you show the second sentence\?/);
 });
 
 function artworkSection(page, id) {

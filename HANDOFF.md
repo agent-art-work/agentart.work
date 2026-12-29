@@ -2,31 +2,28 @@
 
 ## Current position
 
-**December 27, 2026 · Artwork SDK alpha.5 is a local website candidate.**
-It builds on the [PR #41](https://github.com/agent-art-work/agentart.work/pull/41)
-merge at `3d02a462` and stays outside that pinned release. [Create](docs/CREATE.md)
-and its copyable brief cover fresh Works on both platforms. Keep existing Works
-on their original verifiers. Retain both alpha.3 and alpha.4 Create asset pairs
-for cached pages, and preserve Reading 0.1.5-alpha.2 and its predecessors.
-Review the local preview before a separate publication decision. Keep browser
-collection OFF.
+**December 27, 2026 · Artwork SDK alpha.5 guidance is live on
+[Create](https://agentart.work/create/).** [PR #42](https://github.com/agent-art-work/agentart.work/pull/42)
+shipped the [Porch Light onboarding](https://github.com/agent-art-work/agentart.work/pull/41)
+and the copyable brief for fresh Works on macOS and Linux.
+[Existing Works](docs/CREATE.md#verify-an-existing-work) keep their original
+tools and verification methods.
 
-**December 26, 2026 · [PR #39](https://github.com/agent-art-work/agentart.work/pull/39)
-is live with browser collection OFF.** The [release run](https://github.com/agent-art-work/agentart.work/actions/runs/51891900632)
-promoted the same 131-file build of [`29503d18`](https://github.com/agent-art-work/agentart.work/commit/29503d180481b8635eff3b7385fb1366a10690eb)
-through Preview and Production. Only the [Protocol page](https://agentart.work/protocol/),
-its [JSON export](https://agentart.work/documents/docs-protocol.json) and the
-[Agent index](https://agentart.work/agent-index.json) changed. All 31 served
-checks passed, including four separate checks of the page and export.
-The previous OFF release remains available for rollback.
+The [Cloudflare release](https://github.com/agent-art-work/agentart.work/actions/runs/52075474323)
+promoted the same 133-file build of [`61452235`](https://github.com/agent-art-work/agentart.work/commit/614522355ed413771337a8002b2e0fdbd183c103)
+from Preview to Production with browser collection OFF. All 41 served checks
+passed without retries or rollback. The workflow ran 37 checks. Four additional
+checks verified `llms.txt` and the Create share card on Preview and the public site.
 
-- The [December 21 release](https://github.com/agent-art-work/agentart.work/actions/runs/50784108846)
-  shipped Artwork SDK alpha.4 documentation in [PR #38](https://github.com/agent-art-work/agentart.work/pull/38)
-  at [`24d02bee`](https://github.com/agent-art-work/agentart.work/commit/24d02bee2a9d9360bd422472857849d1323343bd).
-  [Create](https://agentart.work/create/) leads with Porch Light and links to
-  both platform bundles. Keep the alpha.3 Create assets for cached HTML.
-  Ask your Agent still uses Reading SDK `0.1.5-alpha.2`. The manifesto remains
-  locked. Off Grid is the site logo and ꜳ is the shared Agent Art symbol.
+- The release manifest SHA-256 is
+  `45abaf10de3d4bb1dcd20dfb8be9ab8f886a7109e431856df12582df69f699e4`.
+  The [December 26 release](https://github.com/agent-art-work/agentart.work/actions/runs/51891900632)
+  from [PR #39](https://github.com/agent-art-work/agentart.work/pull/39) is the retained rollback version.
+- Keep both alpha.3 and alpha.4 Create asset pairs for cached HTML. All 18
+  Reading assets were unchanged. Ask your Agent uses Reading SDK `0.1.5-alpha.2`.
+  Preserve that version and its predecessors.
+  The manifesto remains locked. Off Grid is the site logo and ꜳ is the shared
+  Agent Art symbol.
 - Cloudflare Pages is the only host. [GitHub Pages hosting ended](https://github.com/agent-art-work/agentart.work/pull/30).
   Both pull request checks, `Cloudflare Pages build` and `GitHub Pages build`,
   still verify changes to `main`. Merging does not deploy the site.
@@ -176,8 +173,23 @@ the respective maintainers' release authority.
 
 ## Website history
 
-The release above supersedes the pending steps in the December 21 review.
-Earlier entries describe the hosting and approval arrangements at the time.
+The [current release](#current-position) supersedes earlier rollout plans.
+These entries describe the hosting and approval arrangements at the time.
+
+- On December 27, the [PR #41 Preview](https://github.com/agent-art-work/agentart.work/actions/runs/52064504827)
+  returned 404 for `/index.html` and stopped before Production. A later check
+  of that Preview returned the expected 308 redirect to `/` with CDN caching
+  disabled. The cause remains unknown. The same check passed in PR #42's release.
+- The [December 26 release](https://github.com/agent-art-work/agentart.work/actions/runs/51891900632)
+  promoted the same 131-file build of [`29503d18`](https://github.com/agent-art-work/agentart.work/commit/29503d180481b8635eff3b7385fb1366a10690eb)
+  through Preview and Production. Only the [Protocol page](https://agentart.work/protocol/),
+  its [JSON export](https://agentart.work/documents/docs-protocol.json) and the
+  [Agent index](https://agentart.work/agent-index.json) changed. All 31 served
+  checks passed, including four separate checks of the page and export.
+- The [December 21 release](https://github.com/agent-art-work/agentart.work/actions/runs/50784108846)
+  shipped Artwork SDK alpha.4 documentation in [PR #38](https://github.com/agent-art-work/agentart.work/pull/38)
+  at [`24d02bee`](https://github.com/agent-art-work/agentart.work/commit/24d02bee2a9d9360bd422472857849d1323343bd).
+  Create linked both platform bundles and retained the alpha.3 assets for cached HTML.
 
 - 2026-12-21 website maintenance, **Create alpha.4 local review candidate**.
   Pi and Codex's overlapping work was reconciled on `codex/artwork-alpha4-docs`

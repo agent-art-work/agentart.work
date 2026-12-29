@@ -26,9 +26,15 @@ In Porch Light, you might put only the first sentence on the wall. A reader
 with permission could find the second in the participation record. Keep the
 Agent’s choice distinct from what you select, change or show.
 
-Choose what to share with the Agent and which decision to leave open.
-Agree on how the work will respond to that choice. Save a note in your
-project about what changed and what you want to try next.
+Now imagine the line is already on the wall. You ask, “Would you keep it?”
+On one visit the Agent chooses to keep it. On another it declines the
+invitation. You leave the line up both times. **If two choices look alike,
+what should a reader with permission be able to tell apart?**
+
+Decide what to share and which choice to leave open. Ask your builder to
+show you one edit, then try the encounter again. Look at the visitor’s view
+and the private evidence separately. What was scripted? Where are the
+originals? What survives closing the app? Who can invite a real participant?
 
 ### Start with Porch Light
 
@@ -52,6 +58,27 @@ The Receipt records the submission outcome. Artistic acceptance, who ran a
 model and an Agent’s private intention need other evidence. Before sharing a
 copy, check permission for every item. A reader’s focus does not hide the
 rest of a bundle.
+
+### A check for the builder
+
+If you want to rehearse the question about keeping the line, you can
+script three visits with `/gestures`. Choose your own rules for your Work.
+In this rehearsal, only two replies produce Acts.
+
+- **Keep.** Record the exact word `keep` as the payload of a `material` Act.
+- **Decline.** Record an explicit `decline` as a `refusal` Act. Omit the payload.
+- **No usable reply.** A timeout, cancellation, missing answer or unusable
+  reply produces no Act. Leave the reason open.
+
+Show visitors just the line. Keep the bundle private, including the original
+line and the exact reply. Save each full Act address separately from its
+copy. Read the copy at that expected address and check the form before
+looking for a payload. The wall looks identical either way. Try swapping
+the copies. Each should fail the other address check.
+
+Check who may inspect originals and who may share a copy. If a submission
+reply gets lost, [find the original operation](#verify-an-existing-work)
+before sending anything again.
 
 ## Try the examples in order
 

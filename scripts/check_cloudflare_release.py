@@ -261,8 +261,7 @@ def check_served(origin, files, production, *, retry_alias_404=False, extra_page
         "/agentart-ci-missing/": ("404.html", 404),
     }
     current = {name for name in files if CREATION_MODULE.fullmatch(name)}
-    # The four-file alpha.4 release and its successor both include all four pins.
-    # A two-file release can still select its original pair.
+    # Check pins oldest first. An older release ends at its own active pair.
     has_predecessors = len(current) > 2
     for pair in RETAINED_PAIRS:
         retained = {f"assets/{name}": name.split('.')[1] for name in pair}
@@ -270,8 +269,9 @@ def check_served(origin, files, production, *, retry_alias_404=False, extra_page
             continue
         require(all(files.get(path) == digest for path, digest in retained.items()),
                 "Missing or altered retained Create modules")
-        if current != retained.keys():
-            current.difference_update(retained)
+        if current == retained.keys():
+            break
+        current.difference_update(retained)
     require(len(current) == 2 and {CREATION_MODULE.fullmatch(name)[1] for name in current}
             == {None, "-work"}, "Missing or extra immutable Create modules")
     routes.update({f"/{name}": (name, 200) for name in sorted(current)})

@@ -324,8 +324,9 @@ class CloudflareReleaseTests(unittest.TestCase):
         data = {"index.html": home, "create/index.html": b"create", "404.html": b"missing",
                 "agent-index.json": b"{}", **dict.fromkeys(modules, b"work")}
         snapshots = Path(__file__).resolve().parents[1] / "site/create-snapshot"
-        alpha3, alpha4 = [[f"assets/{name}" for name in pair] for pair in release.RETAINED_PAIRS]
-        for path in alpha3 + alpha4:
+        pairs = [[f"assets/{name}" for name in pair] for pair in release.RETAINED_PAIRS]
+        retained = [path for pair in pairs for path in pair]
+        for path in retained:
             data[path] = (snapshots / Path(path).name).read_bytes()
         inventory = {name: hashlib.sha256(content).hexdigest() for name, content in data.items()}
         origin = "http://127.0.0.1:8765"
@@ -343,15 +344,17 @@ class CloudflareReleaseTests(unittest.TestCase):
             return common, data[file]
 
         with patch.object(release, "request", side_effect=respond) as read:
-            for name in alpha3 + alpha4:
+            for name in retained:
                 with self.subTest(altered=name), self.assertRaisesRegex(ValueError, "altered retained Create"):
                     release.check_served(origin, {**inventory, name: '0' * 64}, production=True)
-            for missing in [[name] for name in alpha3 + alpha4] + [alpha3, alpha4]:
+            for missing in [[name] for name in retained] + pairs:
                 incomplete = {name: digest for name, digest in inventory.items() if name not in missing}
                 with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, "Missing or altered retained Create"):
                     release.check_served(origin, incomplete, production=True)
             read.assert_not_called()
-            for active, newer in ((alpha3, alpha4 + modules), (alpha4, modules), (modules, [])):
+            versions = pairs + [modules]
+            for i, active in enumerate(versions):
+                newer = {path for pair in versions[i + 1:] for path in pair}
                 with self.subTest(active=active):
                     read.reset_mock()
                     files = {name: digest for name, digest in inventory.items() if name not in newer}

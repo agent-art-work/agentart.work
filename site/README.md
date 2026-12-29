@@ -98,7 +98,7 @@ with their original tools. Preserve the alpha.3 and alpha.4 links.
 conversation with both alpha.5 installation guides. The fallback leads to the
 platform sections on the page. The site does not install the Artwork SDK.
 Fresh Create HTML selects only the current content-hashed adapter and Work.
-Both builds retain the exact alpha.3 and alpha.4 pairs from
+Both builds retain the exact alpha.3, alpha.4 and alpha.5 (brief v4) pairs from
 `site/create-snapshot/` so cached HTML can load its original brief.
 The static build and the Pages package both default to collection OFF. Keep the
 private exclusion preference and the reviewed public measurement cleanup. Preserve the

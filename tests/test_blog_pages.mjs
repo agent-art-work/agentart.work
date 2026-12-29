@@ -834,6 +834,23 @@ test('the public knowledge export carries the exact current platform instruction
   assert.equal(revision, `sha256:${createHash('sha256').update(serializedIndex).digest('hex')}`);
 });
 
+test('the builder checks distinguish the choice from the wall text in Create and its export', () => {
+  const page = read('_site/create/index.html');
+  const encounter = text(artworkSection(page, 'start-with-a-small-encounter'));
+  assert.match(encounter, /leave the line up both times.*reader with permission.*tell apart/);
+  assert.match(encounter, /one edit.*try the encounter again.*visitor’s view.*private evidence separately/);
+  const checks = text(artworkSection(page, 'a-check-for-the-builder'));
+  assert.match(checks, /\/gestures.*your own rules.*only two replies produce Acts/);
+  assert.match(checks, /keep as the payload of a material Act.*decline as a refusal Act.*Omit the payload/);
+  assert.match(checks, /timeout, cancellation, missing answer or unusable reply produces no Act/);
+  assert.match(checks, /Show visitors just the line.*bundle private.*original line and the exact reply/);
+  assert.match(checks, /full Act address separately.*expected address.*check the form before.*payload/);
+  assert.match(checks, /inspect originals.*share a copy.*find the original operation before sending/);
+  const source = JSON.parse(read('_site/documents/docs-create.json')).content;
+  assert.equal(source, read('docs/CREATE.md'));
+  assert.doesNotMatch(source, /keep-or-refuse|artwork-(?:macos|linux)-alpha\.6/i);
+});
+
 test('Create’s desktop handoff and fallback use the visible alpha.5 installation guides', () => {
   const page = read('_site/create/index.html');
   const adapterPath = elements(page, 'script').map(script => script.attrs.src)
@@ -846,17 +863,19 @@ test('Create’s desktop handoff and fallback use the visible alpha.5 installati
   const work = JSON.parse(module.slice('export default '.length, -2));
   const invitation = work.context.find(item => item.id === 'creation-invitation')?.text;
   assert.equal(work.title, 'Create with your Agent');
-  assert.match(invitation, /^Help me begin an Agent Art work\./);
-  assert.match(invitation, /Start by asking what I want to make/);
+  assert.match(invitation, /^Ask me what I want someone to encounter.*participating Agent.*change or refuse/);
+  assert.match(invitation, /two choices look alike.*reader with permission.*tell apart/);
+  assert.match(invitation, /one edit.*rehearse again.*visitor’s view separately.*private evidence/);
+  assert.match(invitation, /scripted.*originals live.*survives closing.*invite a real participant/);
+  assert.match(invitation, /possible Porch Light rehearsal.*wall always reads.*keep.*material Act.*decline.*refusal Act/);
+  assert.match(invitation, /absent or unusable reply makes no Act.*form at the expected full Act address/);
+  assert.match(invitation, /permissions before sharing.*submission reply.*original operation before retrying/);
   assert.match(invitation, /Protocol is optional/);
-  assert.match(invitation, /same G3 Act at the same address.*separate submission Receipt/);
-  assert.match(invitation, /Neither record proves model origin, artistic acceptance or private intention/);
-  assert.equal(work.version, '4');
+  assert.equal(work.version, '5');
   assert.equal(invitation, JSON.parse(read('site/create-agent.json')).invitation.join('\n\n'));
-  assert.match(invitation, /fresh Works only.*cannot open or upgrade Draft 1, native v1 or mixed stores/);
-  assert.match(invitation, /\/gestures.*\/participation\/owner.*\/participation .*private v2 Receipt/);
-  assert.match(invitation, /160,000 per item and 524,288 total.*65,536 per item and 131,072 total/);
-  assert.match(invitation, /does not authorize installing or running SDKs/);
+  assert.match(invitation, /fresh Works only.*original tools.*archive and lock.*offline with scripts disabled/);
+  assert.match(invitation, /does not authorize installing or running SDKs.*Agent or model calls.*publishing or deploying/);
+  for (const ref of work.context.filter(item => item.kind === 'reference')) assert.ok(invitation.includes(ref.url));
   assert.doesNotMatch(invitation, /alpha\.[1234]\b|\/draft1\/account|\/mcp|localhost|127\.0\.0\.1|\/Users\//);
   const proseLinks = elements(one(page, 'div', 'prose').inner, 'a').map(link => link.attrs.href);
   for (const { tag, commit } of artworkPlatforms) {
@@ -878,6 +897,8 @@ for (const [version, adapterHash, workHash] of [
     '95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983'],
   ['alpha.4', '5bb5a1132d4d1b49da843e1b086a80e854bb130aecd307c74ecb6a6b48acae98',
     'a25a7cd3bd210194c458148321872e66f8a4b1f4db3e4c634749cac03948ccd3'],
+  ['alpha.5 brief v4', '8427dfe731d36f8bc5d1264f05dc30eaaf110d79aafd37fb689193ee2dec592d',
+    '777bc14aaa0ad71137bacb59f75253c9a9ff0e53781e97e1d7b573b3534596e6'],
 ]) {
   test(`the exact ${version} Create pair remains available only to cached HTML`, () => {
     const adapter = `agent-art-create.${adapterHash}.mjs`;

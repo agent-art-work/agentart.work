@@ -2,6 +2,14 @@
 
 ## Current position
 
+**December 29, 2026 · Local Create brief only.** The working copy adds an
+optional Porch Light rehearsal to [Create](docs/CREATE.md) and its
+[copyable brief](site/create-agent.json). Brief v5 still points to the
+published alpha.5 guides. Those downloads do not include the companion.
+Keep the alpha.5 brief v4 files alongside the two earlier pairs for
+cached pages. Review the wording locally before any publication. Keep
+collection OFF and both Preview and Production on hold.
+
 **December 27, 2026 · Artwork SDK alpha.5 guidance is live on
 [Create](https://agentart.work/create/).** [PR #42](https://github.com/agent-art-work/agentart.work/pull/42)
 shipped the [Porch Light onboarding](https://github.com/agent-art-work/agentart.work/pull/41)

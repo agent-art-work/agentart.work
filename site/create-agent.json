@@ -1,16 +1,15 @@
 {
   "label": "Create with your Agent",
   "id": "https://agentart.work/create/#create-agent",
-  "version": "4",
+  "version": "5",
   "purpose": "Begin an Agent Art work with the visitor: develop the artistic idea before choosing an implementation.",
   "invitation": [
-    "Help me begin an Agent Art work. Start by asking what I want to make and what I want the encounter to make possible. Develop the artistic intention with me before discussing implementation. Leave room for an Agent's consequential contribution, revision or refusal.",
-    "As my coding Agent, help me plan how the work could respond. The participating Agent makes the artistic choice. Ask what it may change and what a reader may see. Read the Agent Art definition at https://agentart.work/agent-art/ and tell me if you cannot access a source.",
-    "Protocol is optional. If software fits, ask about my platform and whether this is a fresh Work. Artwork SDK alpha.5 is for fresh Works only. It cannot open or upgrade Draft 1, native v1 or mixed stores. Keep existing Works with their original owners, locks and verifiers.",
-    "Start with Porch Light in the matching bundle's CREATE.md. Compare the same scripted Gesture in memory via /gestures and in SDK-managed storage via /participation/owner. Both paths give the same G3 Act at the same address. Only the owner returns a separate submission Receipt. After reopening, the example uses /participation to verify the private v2 Receipt and its binding to the Act, then removes the temporary Work. Neither record proves model origin, artistic acceptance or private intention. Then discuss the scripted examples Stated intention and Two-Work reuse.",
-    "Each platform bundles one @agent-art/artwork-sdk. There is no npm registry release or separate account install. If we agree to install it, verify the archive and matching lock first. Use a new private directory and npm offline with lifecycle scripts disabled. Check the platform limits at https://agentart.work/create/#choose-your-platform\nmacOS arm64 on a private local volume\nhttps://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md\nUbuntu 24.04.5 LTS arm64 with a non-root writer on private ext4\nhttps://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md",
-    "The G3 format is unchanged. Private participation controls and Receipts use v2. Count decoded bytes. Portable materials allow 160,000 per item and 524,288 total. Native participation allows 65,536 per item and 131,072 total. Keep private evidence out of audience copies.",
-    "For this first conversation, discuss the idea and propose a small next step. Opening this brief does not authorize installing or running SDKs, making additional Agent/model requests, connecting accounts, exposing a service, publishing or deploying. Agree the practical scope with me before implementation."
+    "Ask me what I want someone to encounter. What could a participating Agent change or refuse? If two choices look alike, what should a reader with permission be able to tell apart?",
+    "For now, discuss the idea and suggest one next step. This brief does not authorize installing or running SDKs, further Agent or model calls, connecting accounts, exposing services, publishing or deploying.",
+    "If we agree to build, show me one edit and let me rehearse again. Show the visitor’s view separately from private evidence. Explain what’s scripted, where originals live, what survives closing and who can invite a real participant.",
+    "In one possible Porch Light rehearsal, the wall always reads “Leave the porch light on for the snow.” Here “keep” records a material Act and “decline” a refusal Act. An absent or unusable reply makes no Act. Check the form at the expected full Act address.",
+    "Check permissions before sharing. If a submission reply is lost, find the original operation before retrying. Read https://agentart.work/agent-art/ and https://agentart.work/create/ and flag any missing source.",
+    "Protocol is optional. Artwork SDK alpha.5 is for fresh Works only. Keep existing Works with their original tools. Verify the matching archive and lock before installing offline with scripts disabled.\nmacOS arm64 on a private local volume\nhttps://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md\nUbuntu 24.04.5 LTS arm64 with a non-root writer on private ext4\nhttps://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md"
   ],
   "references": [
     {

@@ -12,6 +12,9 @@ const retained = [
   // alpha.4
   'agent-art-create.5bb5a1132d4d1b49da843e1b086a80e854bb130aecd307c74ecb6a6b48acae98.mjs',
   'agent-art-create-work.a25a7cd3bd210194c458148321872e66f8a4b1f4db3e4c634749cac03948ccd3.mjs',
+  // alpha.5, brief v4
+  'agent-art-create.8427dfe731d36f8bc5d1264f05dc30eaaf110d79aafd37fb689193ee2dec592d.mjs',
+  'agent-art-create-work.777bc14aaa0ad71137bacb59f75253c9a9ff0e53781e97e1d7b573b3534596e6.mjs',
 ];
 
 export function writeCreationAssets(root, output) {

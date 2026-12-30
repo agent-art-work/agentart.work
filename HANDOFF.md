@@ -9,10 +9,16 @@ to #44. [The #46 run](https://github.com/agent-art-work/agentart.work/actions/ru
 stopped at the same path on Preview. Both URLs later returned the required
 308 redirect. The cause remains unconfirmed.
 
-Next, review the verifier change in a build-only PR against #46's OFF
-artifact. On Preview and Production it waits at least ten seconds from
-the start of the snapshot check before checking the active project and
-requesting `/index.html`. The response checks and retry limits stay the same.
+[PR #47](https://github.com/agent-art-work/agentart.work/actions/runs/52738047108)
+added a ten-second wait. The clean redirect and both Home checks passed
+on Preview, then `/index.html?ops_m72_off=1` returned 404. A later read
+from another Cloudflare edge returned the exact OFF Home page. Production
+was skipped and #44 remains live.
+
+Next, review the [bounded alias retry](delivery/cloudflare-pages/RELEASE.md#changed-page-checks)
+in a build-only PR against #47's 137-file OFF artifact. Preview shares one
+retry across both Home aliases, just as immutable Production does. The
+ten-second wait, strict response checks and single canonical reads remain.
 
 **December 29, 2026 · Local alpha.6 website preview.** [Create](docs/CREATE.md)
 and [brief v6](site/create-agent.json) link to both published alpha.6

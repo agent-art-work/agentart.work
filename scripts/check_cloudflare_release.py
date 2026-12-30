@@ -33,8 +33,8 @@ CREATION_MODULE = re.compile(r"assets/agent-art-create(-work)?\.[0-9a-f]{64}\.mj
 FIXED_PAGES = {"index.html", "create/index.html", "404.html", "agent-index.json"}
 REQUEST_TIMEOUT = 12
 IMMUTABLE_HOST_SETTLE_SECONDS = 10
-PRODUCTION_ALIAS_RETRY_DELAY = 5
-PRODUCTION_ALIAS_RETRY_WINDOW = 18
+IMMUTABLE_ALIAS_RETRY_DELAY = 5
+IMMUTABLE_ALIAS_RETRY_WINDOW = 18
 HOME_ALIASES = {"/index.html": "clean", "/index.html?ops_m72_off=1": "query"}
 ALIAS_HEADERS = {
     "server", "cf-ray", "cf-cache-status", "age", "content-length", "content-type",
@@ -315,7 +315,7 @@ def _write_alias_event(event, retry_started):
 
 
 class HomeAliasReadiness:
-    """Share one extra immutable Production read between both Home aliases."""
+    """Share one extra read between both Home aliases on each immutable deployment."""
 
     def __init__(self, origin, retry_404, *, deployment_id=None, stage=None):
         self.origin = origin
@@ -361,18 +361,19 @@ class HomeAliasReadiness:
                 _observe(_write_alias_event, event, False)
                 raise
             self.retry_available = False
-            deadline = monotonic() + PRODUCTION_ALIAS_RETRY_WINDOW
+            deadline = monotonic() + IMMUTABLE_ALIAS_RETRY_WINDOW
+            target = "Preview" if self.stage == "preview-immutable" else "Production"
             at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
             first = _observe(self._event, error, route, started, "retry", at)
             second = None
             retry_started = False
             try:
                 print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
-                      f"Production Home alias once after {PRODUCTION_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
-                sleep(PRODUCTION_ALIAS_RETRY_DELAY)
+                      f"{target} Home alias once after {IMMUTABLE_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
+                sleep(IMMUTABLE_ALIAS_RETRY_DELAY)
                 started = _observe(perf_counter_ns)
                 remaining = deadline - monotonic()
-                require(remaining > 0, f"Production Home alias retry deadline exceeded for {url}")
+                require(remaining > 0, f"{target} Home alias retry deadline exceeded for {url}")
                 retry_started = True
                 try:
                     result = request(url, expected_status, timeout=min(REQUEST_TIMEOUT, remaining))
@@ -380,7 +381,7 @@ class HomeAliasReadiness:
                     if retry_error.status == 404:
                         second = _observe(self._event, retry_error, route, started, "terminal")
                     raise
-                require(monotonic() <= deadline, f"Production Home alias retry deadline exceeded for {url}")
+                require(monotonic() <= deadline, f"{target} Home alias retry deadline exceeded for {url}")
                 return result
             finally:
                 # Keep new stderr writes outside the retry acceptance window.
@@ -486,7 +487,7 @@ def verify_deployment(args, files, extra_pages=()):
         check_served(SITE, files, production=True, extra_pages=extra_pages,
                      deployment_id=args.deployment_id, stage="production-canonical")
     else:
-        check_served(origin, files, production=False, extra_pages=extra_pages,
+        check_served(origin, files, production=False, retry_alias_404=True, extra_pages=extra_pages,
                      deployment_id=args.deployment_id, stage="preview-immutable")
 
 

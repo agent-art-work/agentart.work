@@ -38,7 +38,7 @@ originals? What survives closing the app? Who can invite a real participant?
 
 ### Start with Porch Light
 
-**Artwork SDK alpha.5 is for fresh Works only.** If you already have a
+**The alpha.6 download is for fresh Works only.** If you already have a
 Work, [keep its original tools](#verify-an-existing-work).
 
 Porch Light is the first Artwork SDK example. Open `CREATE.md` in the
@@ -61,9 +61,10 @@ rest of a bundle.
 
 ### A check for the builder
 
-If you want to rehearse the question about keeping the line, you can
-script three visits with `/gestures`. Choose your own rules for your Work.
-In this rehearsal, only two replies produce Acts.
+Open **Keep the line or decline?** in your [platform guide](#choose-your-platform).
+This Porch Light companion uses `/gestures` to rehearse three scripted
+visits in memory. Choose your own rules for your Work. In this rehearsal,
+only two replies produce Acts.
 
 - **Keep.** Record the exact word `keep` as the payload of a `material` Act.
 - **Decline.** Record an explicit `decline` as a `refusal` Act. Omit the payload.
@@ -76,8 +77,30 @@ copy. Read the copy at that expected address and check the form before
 looking for a payload. The wall looks identical either way. Try swapping
 the copies. Each should fail the other address check.
 
-Check who may inspect originals and who may share a copy. If a submission
-reply gets lost, [find the original operation](#verify-an-existing-work)
+### Change the line and try again
+
+After the [offline install](#choose-your-platform), stay in `consumer/`.
+Run the companion once with the porch light line, then give it a new line.
+Use invented, public text because your shell can save the command.
+
+```sh
+sdk_node artist/keep-or-refuse.mjs
+sdk_node artist/keep-or-refuse.mjs \
+  'At dawn, a single footprint.'
+```
+
+The new line starts a new Work revision. The original stays in
+`artist/portable.mjs`. Each run discards its records on exit. Keep the
+terminal private. Only the text after “On the wall” goes to visitors.
+
+**Before handing the Work back**, open the checklist in `CREATE.md`.
+Ask to see where your app keeps earlier versions and who may inspect
+originals or share a copy. If the app lets you withdraw permission to
+share, check that it blocks a new export.
+
+The companion issues no submission Receipt.
+It cannot invite a participant, withdraw access or recover a lost reply.
+If a submission reply gets lost, [find the original operation](#verify-an-existing-work)
 before sending anything again.
 
 ## Try the examples in order
@@ -106,9 +129,9 @@ extends beyond software. Artists choose their practice and audiences judge
 the work. The SDK supplies no hosted creation service or creator plugin.
 
 Each platform bundles one integrated `@agent-art/artwork-sdk`. There is
-no separate account install or npm registry release. Alpha.5 has three
+no separate account install or npm registry release. The package has three
 Node ESM imports. The portable G3 format and Act addresses are unchanged.
-Private participation controls, requests and Receipts now use v2.
+Private participation controls, requests and Receipts use v2.
 
 - `@agent-art/artwork-sdk/gestures` records Gestures and reads permitted
   copies. Keep the full Act address separately and check each original.
@@ -132,8 +155,10 @@ reader before sharing. The portable wire limit is 2,097,152 bytes.
 
 ## Choose your platform
 
-**Fresh Works only.** Both alpha.5 GitHub prereleases were published on
-27 December 2026. Use the attached bundle and its own lock. GitHub’s
+**Fresh Works only.** Both alpha.6 GitHub prereleases were published on
+29 December 2026. Alpha.6 names the download. It adds the companion and
+updated guides. Each platform keeps its alpha.5 SDK package and lock
+byte for byte. Use the attached bundle and its own lock. GitHub’s
 automatic source archive is a different download. For a previous project,
 [verify its original release](#verify-an-existing-work) first.
 
@@ -145,6 +170,103 @@ check the files and lock, install offline with lifecycle scripts disabled
 and verify the installed package.
 
 ### macOS arm64
+
+[artwork-macos-alpha.6 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.6) ·
+[macOS bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.6/agent-art-artwork-macos-alpha.6.tar.gz) ·
+[macOS BUNDLE.json](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.6/BUNDLE.json)
+
+`@agent-art/artwork-sdk@0.0.0-alpha.5.macos.1` · Archive **154,729 bytes** · SHA-256
+
+```text
+49cb816d59d7192696c90fb8f82db34089c732c06a8063f8a000cd947a8312ea
+```
+
+[Verify and install](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/INSTALL.md) ·
+[Three artist examples](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/CREATE.md) ·
+[Keep the line or decline?](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/CREATE.md#keep-the-line-or-decline) ·
+[Handback checklist](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/CREATE.md#before-handing-the-work-back) ·
+[Release notes](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/RELEASE-NOTES.md) ·
+[Historical verification](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/HISTORY.md) ·
+[Qualification](https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/QUALIFICATION.json)
+
+Use Apple silicon and a writable private directory on a local macOS arm64
+volume. Use physical paths without symlinks. Reopen a Work at its original
+location and identity. macOS offers no planned transfer.
+
+### Linux arm64
+
+[artwork-linux-alpha.6 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.6) ·
+[Linux bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.6/agent-art-artwork-linux-alpha.6.tar.gz) ·
+[Linux BUNDLE.json](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.6/BUNDLE.json)
+
+`@agent-art/artwork-sdk@0.0.0-alpha.5.linux.1` · Archive **162,509 bytes** · SHA-256
+
+```text
+e2825420f6f0163e98d2a30a9c866811c4cefab705d6d52f8e79c445ddeb1f6e
+```
+
+[Verify and install](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/INSTALL.md) ·
+[Three artist examples](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/CREATE.md) ·
+[Keep the line or decline?](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/CREATE.md#keep-the-line-or-decline) ·
+[Handback checklist](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/CREATE.md#before-handing-the-work-back) ·
+[Release notes](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/RELEASE-NOTES.md) ·
+[Historical verification](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/HISTORY.md) ·
+[Qualification](https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/QUALIFICATION.json)
+
+Use Ubuntu 24.04.5 LTS arm64 and a non-root writer on private guest-local
+ext4. For SDK-managed storage, verify the approved mount, filesystem UUID,
+project path and writer UID before staging any files. Keep the runtime
+outside the data mount and the temporary files on it.
+
+Only Linux supports planned transfer of an eligible v2 Work. It requires
+a healthy source on the same host, mount and UID. Keep one active writer.
+This does not cover a lost disk or cross-host recovery.
+
+## Verify an existing Work
+
+**The bundled SDK cannot open or upgrade Draft 1, native v1 or mixed stores.**
+Keep the exact original owner, installation, platform lock, identity and
+verifier with each Work and its pending operations. Use trusted project
+records to identify the release. If you cannot identify it, preserve the
+files and stop. If a submission reply went missing, recover the original
+operation with its matching owner before considering a retry.
+
+- For a native v1 Receipt, use the original alpha.4 `/participation`
+  verifier. Keep a mixed store with its alpha.4 owner and both historical
+  views. Check each Receipt in its own format.
+- For a v2 Receipt, use its matching v2 installation. Check the independently
+  retained full Receipt address and, for a commit, the Act and its originals.
+  A matching G3 Act can have different private Receipts in v1 and v2.
+- For a portable G3 copy, use a compatible `/gestures` reader with the
+  expected full Act address. Report missing originals. A copy alone cannot
+  establish the private submission history.
+
+### If you already use Draft 1
+
+Verify old Receipts with the original Draft 1 package root and trusted
+record reference. Keep its matching `/owner` for store access and the
+original account tools for selections. Earlier releases used a separate
+`@agent-art/participation-account`. Alpha.4 moved those imports under
+`@agent-art/artwork-sdk/draft1/account`, including `/collect` and
+`/local-inspection`. Installing alpha.4 did not migrate records.
+
+The alpha.5 SDK omits those account entries, the package root, `/owner`, `/mcp`
+and the inert resolver. Keep dependent apps pinned. See the historical
+verification guide for [macOS](#macos-arm64) or [Linux](#linux-arm64).
+
+## Earlier releases
+
+Use these downloads only with their matching release instructions and
+locks. Keep the original checksums and verify files in a separate directory.
+
+### Alpha.5 distributions
+
+Both alpha.5 prereleases were published on 27 December 2026. They contain
+the original three examples. To try the keep-or-decline companion, use
+[alpha.6](#choose-your-platform) in a separate directory. Keep your
+existing Work pinned to its original installation.
+
+### macOS alpha.5
 
 [artwork-macos-alpha.5 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.5) ·
 [macOS bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-macos-alpha.5/agent-art-artwork-macos-alpha.5.tar.gz) ·
@@ -166,7 +288,7 @@ Use Apple silicon and a writable private directory on a local macOS arm64
 volume. Use physical paths without symlinks. Reopen a Work at its original
 location and identity. macOS offers no planned transfer.
 
-### Linux arm64
+### Linux alpha.5
 
 [artwork-linux-alpha.5 prerelease](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.5) ·
 [Linux bundle](https://github.com/agent-art-work/agent-art-protocol/releases/download/artwork-linux-alpha.5/agent-art-artwork-linux-alpha.5.tar.gz) ·
@@ -193,42 +315,8 @@ Only Linux supports planned transfer of an eligible v2 Work. It requires
 a healthy source on the same host, mount and UID. Keep one active writer.
 This does not cover a lost disk or cross-host recovery.
 
-## Verify an existing Work
+### Alpha.4 distributions
 
-**Alpha.5 cannot open or upgrade Draft 1, native v1 or mixed stores.**
-Keep the exact original owner, installation, platform lock, identity and
-verifier with each Work and its pending operations. Use trusted project
-records to identify the release. If you cannot identify it, preserve the
-files and stop. If a submission reply went missing, recover the original
-operation with its matching owner before considering a retry.
-
-- For a native v1 Receipt, use the original alpha.4 `/participation`
-  verifier. Keep a mixed store with its alpha.4 owner and both historical
-  views. Check each Receipt in its own format.
-- For a v2 Receipt, use its matching v2 installation. Check the independently
-  retained full Receipt address and, for a commit, the Act and its originals.
-  A matching G3 Act can have different private Receipts in v1 and v2.
-- For a portable G3 copy, use a compatible `/gestures` reader with the
-  expected full Act address. Report missing originals. A copy alone cannot
-  establish the private submission history.
-
-### If you already use Draft 1
-
-Verify old Receipts with the original Draft 1 package root and trusted
-record reference. Keep its matching `/owner` for store access and the
-original account tools for selections. Earlier releases used a separate
-`@agent-art/participation-account`. Alpha.4 moved those imports under
-`@agent-art/artwork-sdk/draft1/account`, including `/collect` and
-`/local-inspection`. Installing alpha.4 did not migrate records.
-
-Alpha.5 omits those account entries, the package root, `/owner`, `/mcp`
-and the inert resolver. Keep dependent apps pinned. See the historical
-verification guide for [macOS](#macos-arm64) or [Linux](#linux-arm64).
-
-## Earlier releases
-
-Use these downloads only with their matching release instructions and
-locks. Keep the original checksums and verify files in a separate directory.
 Both alpha.4 prereleases were published on 20 December 2026.
 
 The original Draft 1 two-Work walkthroughs remain available for

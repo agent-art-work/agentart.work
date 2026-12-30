@@ -33,7 +33,10 @@ participation and records. It does not define Agent Art or require artists to
 provide evidence. Reading support and an experimental artwork SDK are available.
 
 **[Make a work with your Agent](CREATE.md)** starts with Porch Light.
-For a fresh Work, choose the macOS or Linux Artwork SDK alpha.5 bundle.
+Try the [keep-or-decline rehearsal](CREATE.md#a-check-for-the-builder)
+to see how two decisions can leave the same line on the wall.
+For a fresh Work, choose the macOS or Linux alpha.6 download. Each keeps
+its platform’s alpha.5 SDK and lock.
 For an existing Work, [keep the original tools](CREATE.md#verify-an-existing-work).
 
 **[Ask your Agent](ASK_YOUR_AGENT.md)** is Protocol's reading component. It

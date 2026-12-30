@@ -1,15 +1,15 @@
 {
   "label": "Create with your Agent",
   "id": "https://agentart.work/create/#create-agent",
-  "version": "5",
+  "version": "6",
   "purpose": "Begin an Agent Art work with the visitor: develop the artistic idea before choosing an implementation.",
   "invitation": [
     "Ask me what I want someone to encounter. What could a participating Agent change or refuse? If two choices look alike, what should a reader with permission be able to tell apart?",
     "For now, discuss the idea and suggest one next step. This brief does not authorize installing or running SDKs, further Agent or model calls, connecting accounts, exposing services, publishing or deploying.",
     "If we agree to build, show me one edit and let me rehearse again. Show the visitor’s view separately from private evidence. Explain what’s scripted, where originals live, what survives closing and who can invite a real participant.",
-    "In one possible Porch Light rehearsal, the wall always reads “Leave the porch light on for the snow.” Here “keep” records a material Act and “decline” a refusal Act. An absent or unusable reply makes no Act. Check the form at the expected full Act address.",
+    "For one rehearsal, see the scripted Porch Light companion in CREATE.md. It runs in memory and issues no submission Receipt. The same line stays on the wall for “keep” (a material Act) and “decline” (a refusal Act). An absent or unusable reply makes no Act. Check the form at the expected full Act address. Revise the line and use the handback checklist together.",
     "Check permissions before sharing. If a submission reply is lost, find the original operation before retrying. Read https://agentart.work/agent-art/ and https://agentart.work/create/ and flag any missing source.",
-    "Protocol is optional. Artwork SDK alpha.5 is for fresh Works only. Keep existing Works with their original tools. Verify the matching archive and lock before installing offline with scripts disabled.\nmacOS arm64 on a private local volume\nhttps://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md\nUbuntu 24.04.5 LTS arm64 with a non-root writer on private ext4\nhttps://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md"
+    "Protocol is optional. The alpha.6 downloads are for fresh Works only. Each keeps its platform’s alpha.5 SDK and lock. Keep existing Works with their original tools. Verify the matching archive and lock before installing offline with scripts disabled.\nmacOS arm64 on a private local volume\nhttps://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/INSTALL.md\nUbuntu 24.04.5 LTS arm64 with a non-root writer on private ext4\nhttps://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/INSTALL.md"
   ],
   "references": [
     {
@@ -22,11 +22,11 @@
     },
     {
       "id": "macos-artist-guide",
-      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/aac88862f69dfb0bd2e2e44ec8297be7821326c5/releases/artwork-macos-alpha.5/INSTALL.md"
+      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/892a880cf1c31dca1190f9ead484fa10a486dba1/releases/artwork-macos-alpha.6/INSTALL.md"
     },
     {
       "id": "linux-artist-guide",
-      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/9bf81022e9a200be1a036b64213fe61f9896edb0/releases/artwork-linux-alpha.5/INSTALL.md"
+      "url": "https://github.com/agent-art-work/agent-art-protocol/blob/fbacfe4f2ae26eefdb23871f875bae8594189251/releases/artwork-linux-alpha.6/INSTALL.md"
     }
   ],
   "conditions": {

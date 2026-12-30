@@ -2,32 +2,26 @@
 
 ## Current position
 
-**December 29, 2026 · Local Create brief only.** The working copy adds an
-optional Porch Light rehearsal to [Create](docs/CREATE.md) and its
-[copyable brief](site/create-agent.json). Brief v5 still points to the
-published alpha.5 guides. Those downloads do not include the companion.
-Keep the alpha.5 brief v4 files alongside the two earlier pairs for
-cached pages. Review the wording locally before any publication. Keep
-collection OFF and both Preview and Production on hold.
+**December 29, 2026 · Local alpha.6 website preview.** [Create](docs/CREATE.md)
+and [brief v6](site/create-agent.json) link to both published alpha.6
+downloads for fresh Works. They add the scripted Porch Light companion
+and handback checklist. Each platform keeps its alpha.5 SDK and lock.
+[Existing Works](docs/CREATE.md#verify-an-existing-work) stay pinned.
+Review the local preview and compare a separately approved hosted build
+with PR #44 before considering release. Keep collection OFF and both
+Preview and Production on hold.
 
-**December 27, 2026 · Artwork SDK alpha.5 guidance is live on
-[Create](https://agentart.work/create/).** [PR #42](https://github.com/agent-art-work/agentart.work/pull/42)
-shipped the [Porch Light onboarding](https://github.com/agent-art-work/agentart.work/pull/41)
-and the copyable brief for fresh Works on macOS and Linux.
-[Existing Works](docs/CREATE.md#verify-an-existing-work) keep their original
-tools and verification methods.
-
-The [Cloudflare release](https://github.com/agent-art-work/agentart.work/actions/runs/52075474323)
-promoted the same 133-file build of [`61452235`](https://github.com/agent-art-work/agentart.work/commit/614522355ed413771337a8002b2e0fdbd183c103)
-from Preview to Production with browser collection OFF. All 41 served checks
-passed without retries or rollback. The workflow ran 37 checks. Four additional
-checks verified `llms.txt` and the Create share card on Preview and the public site.
+**Live baseline · [PR #44](https://github.com/agent-art-work/agentart.work/pull/44).**
+The [December 29 release](https://github.com/agent-art-work/agentart.work/actions/runs/52493878082)
+promoted the same 135-file OFF build of [`5eb153ce`](https://github.com/agent-art-work/agentart.work/commit/5eb153cea6d9aa1ed3d9e1b7d97894dfa56fbaf4)
+from Preview to Production. All 29 served checks passed. The live
+[Create page](https://agentart.work/create/) uses brief v5 and the alpha.5 guides.
 
 - The release manifest SHA-256 is
-  `45abaf10de3d4bb1dcd20dfb8be9ab8f886a7109e431856df12582df69f699e4`.
-  The [December 26 release](https://github.com/agent-art-work/agentart.work/actions/runs/51891900632)
-  from [PR #39](https://github.com/agent-art-work/agentart.work/pull/39) is the retained rollback version.
-- Keep both alpha.3 and alpha.4 Create asset pairs for cached HTML. All 18
+  `2bc0eb7c4bbd80c6b80171adfd02279acf21b640258ec094b890137d69fba5ab`.
+  [PR #42](https://github.com/agent-art-work/agentart.work/actions/runs/52075474323)
+  is the prior release. Use the verified PR #44 build as the next comparison point.
+- Keep the alpha.3, alpha.4 and both alpha.5 Create pairs for cached HTML. All 18
   Reading assets were unchanged. Ask your Agent uses Reading SDK `0.1.5-alpha.2`.
   Preserve that version and its predecessors.
   The manifesto remains locked. Off Grid is the site logo and ꜳ is the shared

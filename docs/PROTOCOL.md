@@ -43,16 +43,23 @@ The example reopens the Work, verifies the Receipt against the Act with
 submission outcome. It cannot establish artistic acceptance, model origin
 or private intention.
 
+In the [Porch Light companion](CREATE.md#a-check-for-the-builder), the
+same line stays on the wall for two different choices. In private, a
+permitted reader can distinguish a material Act for “keep” from a refusal
+Act for “decline”. No usable reply means no Act. This scripted rehearsal
+runs in memory and issues no submission Receipt.
+
 [Stated intention and Two-Work reuse](CREATE.md#try-the-examples-in-order)
 explore what changes when a participant reflects on an earlier choice or
 another Work borrows words. All three examples are scripted and run offline.
 The app handles consent, authentication and safe rendering. Reuse, import
 and reader access each need their own permission.
 
-**Artwork SDK alpha.5 is for fresh Works only.** The
-[macOS arm64](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.5)
-and [Ubuntu 24.04.5 LTS arm64](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.5)
-prereleases each bundle one `@agent-art/artwork-sdk`. Use the
+**The alpha.6 download is for fresh Works only.** The
+[macOS arm64](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-macos-alpha.6)
+and [Ubuntu 24.04.5 LTS arm64](https://github.com/agent-art-work/agent-art-protocol/releases/tag/artwork-linux-alpha.6)
+prereleases keep each platform’s alpha.5 `@agent-art/artwork-sdk` package
+and lock byte for byte. Use the
 [matching archive and lock](CREATE.md#choose-your-platform) with npm offline.
 There is no npm registry release or separate account install. Linux requires
 a non-root writer on private ext4. Only Linux supports planned transfer.
@@ -61,7 +68,7 @@ The portable G3 format is unchanged. Private controls and Receipts use v2.
 [Check the decoded size limits](CREATE.md#a-shared-foundation) before
 choosing storage. A portable copy can exceed the native submission limit.
 
-Alpha.5 cannot open or upgrade Draft 1, native v1 or mixed stores.
+The bundled SDK cannot open or upgrade Draft 1, native v1 or mixed stores.
 [Verify an existing Work](CREATE.md#verify-an-existing-work) with its
 original owner, lock and verifier. Keep the matching
 [earlier release](CREATE.md#earlier-releases) with the Work.
@@ -104,7 +111,7 @@ pinned archive, checks and deployment status.
 
 ## Status of this overview
 
-This overview follows the artwork-macos-alpha.5 and artwork-linux-alpha.5
-prereleases and their qualification records from December 27, 2026.
+This overview follows the artwork-macos-alpha.6 and artwork-linux-alpha.6
+prereleases and their qualification records from December 29, 2026.
 The separate Reading SDK remains at 0.1.5-alpha.2. Support for new clients
 and production use requires separate qualification.

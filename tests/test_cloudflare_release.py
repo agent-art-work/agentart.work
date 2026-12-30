@@ -1,18 +1,24 @@
 """Offline checks for the release workflow's artifact and environment boundaries."""
-from contextlib import redirect_stderr
+from contextlib import ExitStack, redirect_stderr
+from email.message import Message
 import hashlib
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import call, patch
-from urllib.error import HTTPError
+from unittest.mock import Mock, call, patch
+from urllib.error import HTTPError, URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_cloudflare_release as release
+
+
+def alias_events(log):
+    prefix = "HOME_ALIAS_404_V1 "
+    return [json.loads(line[len(prefix):]) for line in log.getvalue().splitlines() if line.startswith(prefix)]
 
 
 class CloudflareReleaseTests(unittest.TestCase):
@@ -231,11 +237,12 @@ class CloudflareReleaseTests(unittest.TestCase):
                 failed = release.UnexpectedHTTPStatus(url, response)
             with (self.subTest(enabled=enabled, route=route, status=status, headers=headers),
                   patch.object(release, "request", side_effect=failed) as read,
-                  patch.object(release, "sleep") as wait,
+                  patch.object(release, "sleep") as wait, redirect_stderr(StringIO()) as log,
                   self.assertRaisesRegex(ValueError, f"HTTP {status}")):
                 release.HomeAliasReadiness(self.fixture_origin, enabled).read(route, 200)
             read.assert_called_once_with(url, 200)
             wait.assert_not_called()
+            self.assertEqual(len(alias_events(log)), int(route == "/index.html?ops_m72_off=1"))
 
     def test_alias_retry_still_fails_on_persistent_404_or_after_deadline(self):
         url = self.fixture_origin + "/index.html"
@@ -276,10 +283,13 @@ class CloudflareReleaseTests(unittest.TestCase):
                 release.verify_deployment(args, files, pages)
 
             if target == "production":
-                expected = [call(self.fixture_origin, files, production=False, retry_alias_404=True),
-                            call(release.SITE, files, production=True, extra_pages=pages)]
+                expected = [call(self.fixture_origin, files, production=False, retry_alias_404=True,
+                                 deployment_id=deployment_id, stage="production-immutable"),
+                            call(release.SITE, files, production=True, extra_pages=pages,
+                                 deployment_id=deployment_id, stage="production-canonical")]
             else:
-                expected = [call(self.fixture_origin, files, production=False, extra_pages=pages)]
+                expected = [call(self.fixture_origin, files, production=False, extra_pages=pages,
+                                 deployment_id=deployment_id, stage="preview-immutable")]
             self.assertEqual(check.call_args_list, expected)
 
     def test_changed_responses_must_match_once_and_stop_on_first_error(self):
@@ -343,7 +353,7 @@ class CloudflareReleaseTests(unittest.TestCase):
             self.assertEqual(status, 404 if file == "404.html" else 200)
             return common, data[file]
 
-        with patch.object(release, "request", side_effect=respond) as read:
+        with patch.object(release, "request", side_effect=respond) as read, redirect_stderr(StringIO()) as log:
             for name in retained:
                 with self.subTest(altered=name), self.assertRaisesRegex(ValueError, "altered retained Create"):
                     release.check_served(origin, {**inventory, name: '0' * 64}, production=True)
@@ -366,6 +376,7 @@ class CloudflareReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "cache status"):
                 release.check_served(origin, inventory, production=True)
             common["CF-Cache-Status"] = "DYNAMIC"
+            self.assertEqual(log.getvalue(), "")
 
         for route, file, expected_status, request_count, cache_status, age, altered_body in (
             ("/create/", "create/index.html", 200, 5, "HIT", "60", b"older version"),
@@ -422,14 +433,16 @@ class CloudflareReleaseTests(unittest.TestCase):
         url = self.fixture_origin + "/index.html"
         with HTTPError(url, 404, "", self.cloudflare, None) as response:
             failed = release.UnexpectedHTTPStatus(url, response)
-        with (patch.object(release, "request",
-                           side_effect=[failed, ({**common, "Location": "/wrong"}, b"")]) as read,
-              patch.object(release, "sleep"),
-              redirect_stderr(StringIO()),
-              self.assertRaisesRegex(ValueError, "Unexpected Home alias redirect")):
-            release.check_served(self.fixture_origin, inventory, production=False,
-                                 retry_alias_404=True)
-        self.assertEqual(read.call_count, 2)
+        for invalid in ({"Location": "/wrong"}, {"CF-Ray": ""}, {"CDN-Cache-Control": "public"}):
+            redirect = {**common, "Location": "/", **invalid}
+            with (self.subTest(invalid=invalid),
+                  patch.object(release, "request", side_effect=[failed, (redirect, b"")]) as read,
+                  patch.object(release, "sleep"), redirect_stderr(StringIO()) as log,
+                  self.assertRaisesRegex(ValueError, "Unexpected Home alias redirect")):
+                release.check_served(self.fixture_origin, inventory, production=False,
+                                     retry_alias_404=True)
+            self.assertEqual(read.call_count, 2)
+            self.assertEqual(len(alias_events(log)), 1)
 
     def test_query_alias_retry_requires_exact_response_and_shares_single_read(self):
         clean = "/index.html"
@@ -450,6 +463,10 @@ class CloudflareReleaseTests(unittest.TestCase):
             ("recovered", None, 2),
             ("wrong bytes", "Served bytes differ", 2),
             ("wrong cache", "Home no-store policy differs", 2),
+            ("wrong CDN", "Home no-store policy differs", 2),
+            ("wrong server", "provenance", 2),
+            ("missing ray", "provenance", 2),
+            ("rehearsal", "Rehearsal marker", 2),
             ("persistent", "HTTP 404", 2),
             ("clean spent retry", "HTTP 404", 1),
         ):
@@ -468,12 +485,16 @@ class CloudflareReleaseTests(unittest.TestCase):
                     return {**common, "Location": "/"}, b""
                 if route == query and scenario == "wrong bytes":
                     return common, b"wrong"
-                if route == query and scenario == "wrong cache":
-                    return {**common, "Cache-Control": "public"}, home
+                if route == query:
+                    override = {"wrong cache": {"Cache-Control": "public"},
+                                "wrong CDN": {"CDN-Cache-Control": "public"},
+                                "wrong server": {"Server": "other"}, "missing ray": {"CF-Ray": ""},
+                                "rehearsal": {release.REHEARSAL_HEADER: "1"}}.get(scenario, {})
+                    return {**common, **override}, home
                 return common, by_route[route]
 
             with (self.subTest(scenario=scenario), patch.object(release, "request", side_effect=respond) as read,
-                  patch.object(release, "sleep") as wait, redirect_stderr(StringIO())):
+                  patch.object(release, "sleep") as wait, redirect_stderr(StringIO()) as log):
                 if expected_error:
                     with self.assertRaisesRegex(ValueError, expected_error):
                         release.check_served(self.fixture_origin, inventory, production=False, retry_alias_404=True)
@@ -482,3 +503,272 @@ class CloudflareReleaseTests(unittest.TestCase):
                     self.assertEqual(read.call_count, 10)
                 wait.assert_called_once_with(5)
                 self.assertEqual(visits.count(query), expected_alias_reads)
+                expected = [("query", 1, "retry", True)]
+                if scenario == "persistent":
+                    expected.append(("query", 2, "terminal", True))
+                if scenario == "clean spent retry":
+                    expected = [("clean", 1, "retry", True), ("query", 1, "spent", False)]
+                events = alias_events(log)
+                self.assertEqual([(e["route"], e["attempt"], e["decision"], e["retry_started"])
+                                  for e in events], expected)
+                for event in events:
+                    self.assertEqual(event["expected"], 200 if event["route"] == "query" else 308)
+                    self.assertIsNone(event["ray"])  # Synthetic exception has no HTTPError context.
+
+
+class AliasDiagnosticTests(unittest.TestCase):
+    """Exercise the real exception and close paths with an inert urllib opener."""
+
+    deployment = "abcdabcd-0000-4000-8000-000000000002"
+    origin = "https://abcdabcd.agentart-work.pages.dev"
+    edge = {"Server": "cloudflare", "CF-Ray": "0123456789abcdef-MSP"}
+
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.opener = stack.enter_context(patch.object(release, "build_opener"))
+        self.send = self.opener.return_value.open
+        self.wait = stack.enter_context(patch.object(release, "sleep"))
+        self.log = stack.enter_context(redirect_stderr(StringIO()))
+        stack.enter_context(patch.dict(release.os.environ, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2"))
+
+    def reader(self, stage="production-immutable"):
+        origin = release.SITE if stage == "production-canonical" else self.origin
+        return release.HomeAliasReadiness(origin, stage == "production-immutable",
+                                          stage=stage, deployment_id=self.deployment)
+
+    def unexpected(self, headers, *, status=404, route="/index.html", origin=None):
+        stream = Mock(spec=BytesIO)
+        stream.read.side_effect = AssertionError("Unexpected error body read")
+        self.addCleanup(stream.read.assert_not_called)
+        self.addCleanup(stream.close.assert_called_once)
+        return HTTPError((origin or self.origin) + route, status, "fixture", headers, stream)
+
+    def test_preview_and_canonical_404_never_retry_even_with_valid_provenance(self):
+        for stage in ("preview-immutable", "production-canonical"):
+            for headers in ({}, self.edge):
+                reader = self.reader(stage)
+                self.send.side_effect = [self.unexpected(headers, origin=reader.origin)]
+                with self.subTest(stage=stage, headers=headers), self.assertRaisesRegex(ValueError, "HTTP 404"):
+                    reader.read("/index.html", 308)
+                event = alias_events(self.log)[-1]
+                self.assertEqual(event["stage"], stage)
+                self.assertEqual(event["decision"], "disabled")
+                self.assertEqual(event["ray"], headers.get("CF-Ray"))
+                self.assertIsNone(event["age_s"])
+                self.assertFalse(event["retry_started"])
+        self.wait.assert_not_called()
+        self.assertEqual(len(alias_events(self.log)), 4)
+        self.assertEqual(self.send.call_count, 4)
+
+    def test_immutable_404_twice_keeps_separate_headers_and_timings_after_close(self):
+        first = self.unexpected({**self.edge, "Cf-Cache-Status": "miss", "Age": "0",
+                                 "Cache-Control": "private, No-Store", "Content-Type": "text/html; charset=UTF-8"})
+        second = self.unexpected({"Server": "Cloudflare", "CF-RAY": "0123456789abcdef-LAX", "Age": "13",
+                                  "Content-Length": "456", "cdn-cache-control": "max-age=0",
+                                  "Cloudflare-CDN-Cache-Control": "no-store", "CF-Cache-Status": "HIT"})
+        self.send.side_effect = [first, second]
+        with (patch.object(release, "perf_counter_ns", side_effect=[0, 21_000_000, 6_000_000_000, 6_042_000_000]),
+              patch.object(release, "monotonic", side_effect=[100, 105]) as clock,
+              self.assertRaises(release.UnexpectedHTTPStatus) as caught):
+            self.reader().read("/index.html", 308)
+        self.assertEqual(str(caught.exception), f"HTTP 404 for {self.origin}/index.html")
+        self.assertIs(caught.exception.__context__, second)
+        self.assertEqual(clock.call_count, 2)
+        self.assertEqual(self.send.call_count, 2)
+        self.wait.assert_called_once_with(5)
+        self.assertEqual(self.log.getvalue().count("retrying the immutable Production"), 1)
+        a, b = alias_events(self.log)
+        for attempt, event in enumerate((a, b), 1):
+            self.assertEqual(event["run_id"], 123)
+            self.assertEqual(event["run_attempt"], 2)
+            self.assertEqual(event["deployment"], self.deployment)
+            self.assertEqual(event["stage"], "production-immutable")
+            self.assertEqual((event["method"], event["route"], event["expected"], event["status"]),
+                             ("GET", "clean", 308, 404))
+            self.assertTrue(event["retry_started"])
+            self.assertEqual(event["attempt"], attempt)
+            self.assertRegex(event["observed_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00$")
+        self.assertEqual((a["decision"], a["elapsed_ms"], a["ray"], a["cache"], a["age_s"], a["media"]),
+                         ("retry", 21, self.edge["CF-Ray"], "MISS", 0, "html"))
+        self.assertTrue(a["no_store"])
+        self.assertIsNone(a["declared_bytes"])
+        self.assertEqual((b["decision"], b["elapsed_ms"], b["ray"], b["cache"], b["age_s"], b["declared_bytes"]),
+                         ("terminal", 42, "0123456789abcdef-LAX", "HIT", 13, 456))
+        self.assertIsNone(b["no_store"])
+        self.assertIs(b["cdn_no_store"], False)
+        self.assertIs(b["cf_cdn_no_store"], True)
+
+    def test_retry_308_keeps_request_policy_and_emits_only_after_deadline_check(self):
+        url = self.origin + "/index.html"
+        headers = {"Location": "/", "CF-Ray": "fixture", "CDN-Cache-Control": "no-store"}
+        self.send.side_effect = [self.unexpected(self.edge), HTTPError(url, 308, "", headers, BytesIO())]
+        with (patch.object(release, "monotonic", side_effect=[100, 107.25, 118]) as clock,
+              patch.object(release, "_write_alias_event", wraps=release._write_alias_event) as write):
+            order = Mock()
+            order.attach_mock(clock, "clock")
+            order.attach_mock(write, "write")
+            self.assertEqual(self.reader().read("/index.html", 308), (headers, b""))
+        self.assertEqual([c[0] for c in order.mock_calls][:4], ["clock", "clock", "clock", "write"])
+        self.assertEqual(self.opener.call_count, 2)
+        for entry in self.opener.call_args_list:
+            handler, = entry.args
+            self.assertIsInstance(handler, release.NoRedirect)
+            self.assertIsNone(handler.redirect_request())
+        self.assertEqual([c.kwargs for c in self.send.call_args_list], [{"timeout": 12}, {"timeout": 10.75}])
+        for entry in self.send.call_args_list:
+            req = entry.args[0]
+            self.assertEqual((req.full_url, req.get_method()), (url, "GET"))
+            self.assertEqual(dict(req.header_items()), {"Accept-encoding": "identity",
+                                                         "User-agent": "AgentArtWork-ReleaseVerifier/1.0"})
+        event, = alias_events(self.log)
+        self.assertEqual(event["decision"], "retry")
+        self.assertTrue(event["retry_started"])
+        self.wait.assert_called_once_with(5)
+
+    def test_scheduled_retry_is_distinct_from_started_retry_at_deadline(self):
+        for times, attempts in (([100, 118], 1), ([100, 105, 118.001], 2)):
+            self.send.reset_mock()
+            self.send.side_effect = [self.unexpected(self.edge),
+                                     HTTPError(self.origin + "/index.html", 308, "", {}, BytesIO())]
+            with (self.subTest(times=times), patch.object(release, "monotonic", side_effect=times),
+                  self.assertRaisesRegex(ValueError, "retry deadline exceeded")):
+                self.reader().read("/index.html", 308)
+            self.assertEqual(self.send.call_count, attempts)
+            self.assertEqual(alias_events(self.log)[-1]["retry_started"], attempts == 2)
+            if attempts == 2:
+                self.assertEqual(self.send.call_args.kwargs, {"timeout": 12})
+
+    def test_ineligible_404_other_routes_statuses_and_transport_failures(self):
+        for headers in ({"Server": "cloudflare"}, {**self.edge, "CF-Ray": "invalid"},
+                        {**self.edge, "Server": "other"}):
+            self.send.side_effect = [self.unexpected(headers)]
+            with self.assertRaisesRegex(ValueError, "HTTP 404"):
+                self.reader().read("/index.html", 308)
+            self.assertIsNone(alias_events(self.log)[-1]["ray"])
+        for route in ("/", "/?ops_m72_off=1", "/index.html?other=1", "/create/"):
+            self.send.side_effect = [self.unexpected(self.edge, route=route)]
+            with self.assertRaisesRegex(ValueError, "HTTP 404"):
+                self.reader().read(route, 200)
+        for failure in (self.unexpected(self.edge, status=503), URLError("TLS"), TimeoutError()):
+            self.send.side_effect = [failure]
+            with self.assertRaises((release.UnexpectedHTTPStatus, URLError, TimeoutError)):
+                self.reader().read("/index.html", 308)
+        self.send.side_effect = [self.unexpected(self.edge)]
+        with self.assertRaisesRegex(ValueError, "HTTP 404"):
+            release.request(self.origin + "/index.html", token="fixture")
+        self.assertEqual(self.send.call_count, 11)
+        self.assertEqual([e["decision"] for e in alias_events(self.log)], ["unqualified"] * 3)
+        self.wait.assert_not_called()
+
+    def test_non_404_retry_error_keeps_only_first_event_and_original_failure(self):
+        for failure, kind in ((self.unexpected(self.edge, status=302), release.UnexpectedHTTPStatus),
+                              (URLError("TLS"), URLError), (TimeoutError(), TimeoutError)):
+            self.send.side_effect = [self.unexpected(self.edge), failure]
+            with self.assertRaises(kind):
+                self.reader().read("/index.html", 308)
+        self.assertEqual(self.send.call_count, 6)
+        self.assertEqual([e["attempt"] for e in alias_events(self.log)], [1] * 3)
+
+    def test_expected_404_still_reads_bounded_body_and_never_emits_alias_event(self):
+        route = "/agentart-ci-missing/"
+        for size in (2_000_000, 2_000_001):
+            stream = Mock(spec=BytesIO)
+            stream.closed = False
+            stream.read.return_value = b"x" * size
+            self.send.side_effect = [HTTPError(self.origin + route, 404, "", self.edge, stream)]
+            if size == 2_000_000:
+                self.assertEqual(len(self.reader().read(route, 404)[1]), size)
+            else:
+                with self.assertRaisesRegex(ValueError, "exceeds verification limit"):
+                    self.reader().read(route, 404)
+            stream.read.assert_called_once_with(2_000_001)
+            stream.close.assert_called_once()
+        self.wait.assert_not_called()
+        self.assertEqual(self.log.getvalue(), "")
+
+    def test_public_fields_are_bounded_and_duplicate_or_ambiguous_headers_stay_unknown(self):
+        fields = Message()
+        for key, value in self.edge.items():
+            fields[key] = value
+        fields["cf-ray"] = "feedfacefeedface-SEA"
+        fields["AGE"] = "0"
+        fields["Age"] = "1"
+        fields["Content-Length"] = "1" * 11
+        fields["Cache-Control"] = 'private="x,no-store,y"'
+        fields["CDN-Cache-Control"] = "no-store=0"
+        fields["Cloudflare-CDN-Cache-Control"] = "x" * 257
+        fields["CF-Cache-Status"] = "HIT\r\n::error::private-fixture"
+        fields["Content-Type"] = "text/html\x00"
+        for name in ("Location", "Set-Cookie", "ETag", "Authorization"):
+            fields[name] = "##[error]private-fixture"
+        # urllib's original first-value eligibility remains independent of reporting.
+        self.send.side_effect = [self.unexpected(fields), self.unexpected({})]
+        with (patch.dict(release.os.environ, GITHUB_RUN_ID="1" * 21, GITHUB_RUN_ATTEMPT="１２"),
+              self.assertRaisesRegex(ValueError, "HTTP 404")):
+            self.reader().read("/index.html", 308)
+        self.wait.assert_called_once_with(5)
+        first, second = alias_events(self.log)
+        for event in (first, second):
+            for key in ("run_id", "run_attempt", "ray", "cache", "age_s", "declared_bytes",
+                        "no_store", "cdn_no_store", "cf_cdn_no_store", "media"):
+                self.assertIsNone(event[key], key)
+        self.assertIsNone(second["server"])
+        self.assertEqual(len(self.log.getvalue().splitlines()), 3)
+        for line in self.log.getvalue().splitlines()[1:]:
+            self.assertLessEqual(len(line.encode("ascii")) + 1, 1024)
+            for denied in ("private-fixture", "##[", "::", "https://", "index.html", "feedface", "MSP"):
+                self.assertNotIn(denied, line)
+
+    def test_foreign_context_and_missing_fields_do_not_fabricate_evidence(self):
+        for route in ("/", "/index.html?other=1"):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "HTTP 404"):
+                self.send.side_effect = [self.unexpected(self.edge, route=route)]
+                self.reader("preview-immutable").read("/index.html", 308)
+        for event in alias_events(self.log):
+            self.assertIsNone(event["server"])
+            self.assertIsNone(event["ray"])
+
+    def test_observer_failures_never_replace_failure_or_change_retry_success(self):
+        class BrokenSink(StringIO):
+            def write(self, text):
+                if text.startswith("HOME_ALIAS_404_V1 "):
+                    raise OSError("fixture")
+                return super().write(text)
+
+        for target, method in [(release, "perf_counter_ns"), (release, "_alias_headers"),
+                               (release, "_alias_signals"), (release.json, "dumps"), (None, "stderr")]:
+            for success in (True, False):
+                fault = (patch.object(target, method, side_effect=RuntimeError("fixture"))
+                         if target else redirect_stderr(BrokenSink()))
+                self.send.reset_mock()
+                self.wait.reset_mock()
+                second = (HTTPError(self.origin + "/index.html", 308, "", {"Location": "/"}, BytesIO())
+                          if success else self.unexpected(self.edge))
+                self.send.side_effect = [self.unexpected(self.edge), second]
+                reader = self.reader()
+                with self.subTest(method=method, success=success), fault:
+                    if success:
+                        self.assertEqual(reader.read("/index.html", 308), ({"Location": "/"}, b""))
+                    else:
+                        with self.assertRaises(release.UnexpectedHTTPStatus) as failure:
+                            reader.read("/index.html", 308)
+                        self.assertIs(failure.exception.__context__, second)
+                self.wait.assert_called_once_with(5)
+                self.assertEqual(self.send.call_count, 2)
+                self.assertFalse(reader.retry_available)
+
+    def test_observation_clock_loss_and_oversized_output_do_not_retry_preview(self):
+        self.send.side_effect = [self.unexpected({}), self.unexpected({})]
+        with (patch.object(release, "perf_counter_ns", side_effect=OSError),
+              patch.object(release, "datetime") as utc, self.assertRaises(release.UnexpectedHTTPStatus)):
+            utc.now.side_effect = OSError()
+            self.reader("preview-immutable").read("/index.html", 308)
+        with (patch.object(release.json, "dumps", return_value="0" * 1024),
+              self.assertRaises(release.UnexpectedHTTPStatus)):
+            self.reader("preview-immutable").read("/index.html", 308)
+        event, = alias_events(self.log)
+        self.assertIsNone(event["observed_at"])
+        self.assertIsNone(event["elapsed_ms"])
+        self.assertEqual(self.send.call_count, 2)
+        self.wait.assert_not_called()

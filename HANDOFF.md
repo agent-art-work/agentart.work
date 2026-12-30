@@ -2,14 +2,23 @@
 
 ## Current position
 
+**December 30, 2026 · Website maintenance.** Keep collection OFF and
+deployments on hold. Two 404s on the immutable Production URL for
+`/index.html` led to [rolling back #45](https://github.com/agent-art-work/agentart.work/actions/runs/52676701501)
+to #44. [The #46 run](https://github.com/agent-art-work/agentart.work/actions/runs/52727447202)
+stopped at the same path on Preview. Both URLs later returned the required
+308 redirect. The cause remains unconfirmed.
+
+Next, review the verifier change in a build-only PR against #46's OFF
+artifact. On Preview and Production it waits at least ten seconds from
+the start of the snapshot check before checking the active project and
+requesting `/index.html`. The response checks and retry limits stay the same.
+
 **December 29, 2026 · Local alpha.6 website preview.** [Create](docs/CREATE.md)
 and [brief v6](site/create-agent.json) link to both published alpha.6
 downloads for fresh Works. They add the scripted Porch Light companion
 and handback checklist. Each platform keeps its alpha.5 SDK and lock.
 [Existing Works](docs/CREATE.md#verify-an-existing-work) stay pinned.
-Review the local preview and compare a separately approved hosted build
-with PR #44 before considering release. Keep collection OFF and both
-Preview and Production on hold.
 
 **Live baseline · [PR #44](https://github.com/agent-art-work/agentart.work/pull/44).**
 The [December 29 release](https://github.com/agent-art-work/agentart.work/actions/runs/52493878082)

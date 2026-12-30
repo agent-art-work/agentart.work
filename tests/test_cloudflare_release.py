@@ -277,11 +277,22 @@ class CloudflareReleaseTests(unittest.TestCase):
             project = {**self.project, "canonical_deployment": {"id": active}}
             pages = ["protocol/index.html"]
             files = {pages[0]: "fixture"}
+            order = Mock()
             with (self.subTest(target=target),
-                  patch.object(release, "pages_api", side_effect=[deployed, project]),
+                  patch.object(release, "monotonic", side_effect=[100, 102.25]),
+                  patch.object(release, "pages_api", side_effect=[deployed, project]) as api,
+                  patch.object(release, "sleep") as wait,
                   patch.object(release, "check_served") as check):
+                order.attach_mock(api, "api")
+                order.attach_mock(wait, "wait")
+                order.attach_mock(check, "check")
                 release.verify_deployment(args, files, pages)
 
+            self.assertEqual(order.mock_calls[:3], [
+                call.api(f"/deployments/{deployment_id}"), call.wait(7.75), call.api(),
+            ])
+            self.assertEqual(api.call_count, 2)
+            wait.assert_called_once()
             if target == "production":
                 expected = [call(self.fixture_origin, files, production=False, retry_alias_404=True,
                                  deployment_id=deployment_id, stage="production-immutable"),
@@ -291,6 +302,26 @@ class CloudflareReleaseTests(unittest.TestCase):
                 expected = [call(self.fixture_origin, files, production=False, extra_pages=pages,
                                  deployment_id=deployment_id, stage="preview-immutable")]
             self.assertEqual(check.call_args_list, expected)
+
+    def test_slow_snapshot_needs_no_delay_and_project_drift_still_blocks_served_checks(self):
+        deployment_id = "abcdabcd-0000-4000-8000-000000000002"
+        args = SimpleNamespace(
+            target="preview", branch="ci-12-1", deployment_environment="preview",
+            prior_production=self.prior_id, deployment_id=deployment_id,
+            deployment_url=self.fixture_origin, commit="fixture", manifest_sha256="fixture",
+        )
+        deployed = self.snapshot(deployment_id, args.target, args.branch)
+        moved = {**self.project, "canonical_deployment": {"id": deployment_id}}
+        for elapsed in (1, 10, 13):
+            with (self.subTest(elapsed=elapsed),
+                  patch.object(release, "monotonic", side_effect=[100, 100 + elapsed]),
+                  patch.object(release, "pages_api", side_effect=[deployed, moved]),
+                  patch.object(release, "sleep") as wait,
+                  patch.object(release, "check_served") as check,
+                  self.assertRaisesRegex(ValueError, "Unexpected active Production deployment")):
+                release.verify_deployment(args, {})
+            self.assertEqual(wait.call_args_list, [call(9)] if elapsed == 1 else [])
+            check.assert_not_called()
 
     def test_changed_responses_must_match_once_and_stop_on_first_error(self):
         pages = ["protocol/index.html", "documents/docs-protocol.json"]

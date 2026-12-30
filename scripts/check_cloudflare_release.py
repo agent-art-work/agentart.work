@@ -32,6 +32,7 @@ UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 CREATION_MODULE = re.compile(r"assets/agent-art-create(-work)?\.[0-9a-f]{64}\.mjs")
 FIXED_PAGES = {"index.html", "create/index.html", "404.html", "agent-index.json"}
 REQUEST_TIMEOUT = 12
+IMMUTABLE_HOST_SETTLE_SECONDS = 10
 PRODUCTION_ALIAS_RETRY_DELAY = 5
 PRODUCTION_ALIAS_RETRY_WINDOW = 18
 HOME_ALIASES = {"/index.html": "clean", "/index.html?ops_m72_off=1": "query"}
@@ -466,8 +467,14 @@ def verify_deployment(args, files, extra_pages=()):
             and args.deployment_environment.lower() == args.target, "Unexpected deployment receipt")
     origin = f"https://{args.deployment_id[:8]}.{PAGES_HOST}"
     require(args.deployment_url.rstrip("/") == origin, "Expected an immutable Pages URL")
+    # New Pages hosts have returned 404 on /index.html just after upload.
+    # Count snapshot time and check the active project after the wait.
+    not_before = monotonic() + IMMUTABLE_HOST_SETTLE_SECONDS
     verify_snapshot(pages_api(f"/deployments/{args.deployment_id}"),
                     args.deployment_id, args.target, args.branch, args.commit)
+    remaining = not_before - monotonic()
+    if remaining > 0:
+        sleep(remaining)
     expected_active = args.deployment_id if args.target == "production" else args.prior_production
     require(verify_project(pages_api(), args.target, args.branch) == expected_active,
             "Unexpected active Production deployment")

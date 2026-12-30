@@ -201,7 +201,7 @@ class CloudflareReleaseTests(unittest.TestCase):
         request = open_request.call_args.args[0]
         self.assertEqual(request.get_header("User-agent"), "AgentArtWork-ReleaseVerifier/1.0")
 
-    def test_first_immutable_production_alias_rechecks_one_cloudflare_404(self):
+    def test_immutable_alias_without_stage_uses_default_retry_delay(self):
         url = self.fixture_origin + "/index.html"
         failed = HTTPError(url, 404, "Not Found", self.cloudflare, None)
         log = StringIO()
@@ -471,7 +471,7 @@ class CloudflareReleaseTests(unittest.TestCase):
                   patch.object(release, "sleep"), redirect_stderr(StringIO()) as log,
                   self.assertRaisesRegex(ValueError, "Unexpected Home alias redirect")):
                 release.check_served(self.fixture_origin, inventory, production=False,
-                                     retry_alias_404=True)
+                                     retry_alias_404=True, stage="production-immutable")
             self.assertEqual(read.call_count, 2)
             self.assertEqual(len(alias_events(log)), 1)
 
@@ -603,6 +603,26 @@ class AliasDiagnosticTests(unittest.TestCase):
         self.assertEqual(len(alias_events(self.log)), 4)
         self.assertEqual(self.send.call_count, 4)
 
+    def test_only_clean_immutable_production_404_uses_later_retry(self):
+        for stage in ("production-immutable", "preview-immutable"):
+            for route, status in (("/index.html", 308), ("/index.html?ops_m72_off=1", 200)):
+                with self.subTest(stage=stage, route=route):
+                    delay = 10 if stage == "production-immutable" and route == "/index.html" else 5
+                    url = self.origin + route
+                    self.wait.reset_mock()
+                    self.send.reset_mock()
+                    self.send.side_effect = [self.unexpected(self.edge, route=route),
+                                             self.unexpected(self.edge, route=route)]
+                    with (patch.object(release, "monotonic", side_effect=[0, delay]),
+                          redirect_stderr(StringIO()) as log,
+                          self.assertRaisesRegex(ValueError, "HTTP 404")):
+                        self.reader(stage).read(route, status)
+                    self.wait.assert_called_once_with(delay)
+                    self.assertIn(f"Home alias once after {delay}s.", log.getvalue())
+                    self.assertEqual([(c.args[0].full_url, c.kwargs["timeout"])
+                                      for c in self.send.call_args_list],
+                                     [(url, 12), (url, min(12, 18 - delay))])
+
     def test_immutable_404_twice_keeps_separate_headers_and_timings_after_close(self):
         first = self.unexpected({**self.edge, "Cf-Cache-Status": "miss", "Age": "0",
                                  "Cache-Control": "private, No-Store", "Content-Type": "text/html; charset=UTF-8"})
@@ -610,15 +630,16 @@ class AliasDiagnosticTests(unittest.TestCase):
                                   "Content-Length": "456", "cdn-cache-control": "max-age=0",
                                   "Cloudflare-CDN-Cache-Control": "no-store", "CF-Cache-Status": "HIT"})
         self.send.side_effect = [first, second]
-        with (patch.object(release, "perf_counter_ns", side_effect=[0, 21_000_000, 6_000_000_000, 6_042_000_000]),
-              patch.object(release, "monotonic", side_effect=[100, 105]) as clock,
+        with (patch.object(release, "perf_counter_ns",
+                           side_effect=[0, 21_000_000, 10_021_000_000, 10_063_000_000]),
+              patch.object(release, "monotonic", side_effect=[100, 110]) as clock,
               self.assertRaises(release.UnexpectedHTTPStatus) as caught):
             self.reader().read("/index.html", 308)
         self.assertEqual(str(caught.exception), f"HTTP 404 for {self.origin}/index.html")
         self.assertIs(caught.exception.__context__, second)
         self.assertEqual(clock.call_count, 2)
         self.assertEqual(self.send.call_count, 2)
-        self.wait.assert_called_once_with(5)
+        self.wait.assert_called_once_with(10)
         self.assertEqual(self.log.getvalue().count("retrying the immutable Production"), 1)
         a, b = alias_events(self.log)
         for attempt, event in enumerate((a, b), 1):
@@ -645,7 +666,7 @@ class AliasDiagnosticTests(unittest.TestCase):
         url = self.origin + "/index.html"
         headers = {"Location": "/", "CF-Ray": "fixture", "CDN-Cache-Control": "no-store"}
         self.send.side_effect = [self.unexpected(self.edge), HTTPError(url, 308, "", headers, BytesIO())]
-        with (patch.object(release, "monotonic", side_effect=[100, 107.25, 118]) as clock,
+        with (patch.object(release, "monotonic", side_effect=[100, 110.25, 118]) as clock,
               patch.object(release, "_write_alias_event", wraps=release._write_alias_event) as write):
             order = Mock()
             order.attach_mock(clock, "clock")
@@ -657,7 +678,7 @@ class AliasDiagnosticTests(unittest.TestCase):
             handler, = entry.args
             self.assertIsInstance(handler, release.NoRedirect)
             self.assertIsNone(handler.redirect_request())
-        self.assertEqual([c.kwargs for c in self.send.call_args_list], [{"timeout": 12}, {"timeout": 10.75}])
+        self.assertEqual([c.kwargs for c in self.send.call_args_list], [{"timeout": 12}, {"timeout": 7.75}])
         for entry in self.send.call_args_list:
             req = entry.args[0]
             self.assertEqual((req.full_url, req.get_method()), (url, "GET"))
@@ -666,20 +687,22 @@ class AliasDiagnosticTests(unittest.TestCase):
         event, = alias_events(self.log)
         self.assertEqual(event["decision"], "retry")
         self.assertTrue(event["retry_started"])
-        self.wait.assert_called_once_with(5)
+        self.wait.assert_called_once_with(10)
 
     def test_scheduled_retry_is_distinct_from_started_retry_at_deadline(self):
-        for times, attempts in (([100, 118], 1), ([100, 105, 118.001], 2)):
+        for times, attempts in (([100, 118], 1), ([100, 110, 118.001], 2)):
             self.send.reset_mock()
-            self.send.side_effect = [self.unexpected(self.edge),
-                                     HTTPError(self.origin + "/index.html", 308, "", {}, BytesIO())]
+            responses = [self.unexpected(self.edge)]
+            if attempts == 2:
+                responses.append(HTTPError(self.origin + "/index.html", 308, "", {}, BytesIO()))
+            self.send.side_effect = responses
             with (self.subTest(times=times), patch.object(release, "monotonic", side_effect=times),
                   self.assertRaisesRegex(ValueError, "retry deadline exceeded")):
                 self.reader().read("/index.html", 308)
             self.assertEqual(self.send.call_count, attempts)
             self.assertEqual(alias_events(self.log)[-1]["retry_started"], attempts == 2)
             if attempts == 2:
-                self.assertEqual(self.send.call_args.kwargs, {"timeout": 12})
+                self.assertEqual(self.send.call_args.kwargs, {"timeout": 8})
 
     def test_preview_query_retry_rejects_late_success(self):
         route = "/index.html?ops_m72_off=1"
@@ -766,7 +789,7 @@ class AliasDiagnosticTests(unittest.TestCase):
         with (patch.dict(release.os.environ, GITHUB_RUN_ID="1" * 21, GITHUB_RUN_ATTEMPT="１２"),
               self.assertRaisesRegex(ValueError, "HTTP 404")):
             self.reader().read("/index.html", 308)
-        self.wait.assert_called_once_with(5)
+        self.wait.assert_called_once_with(10)
         first, second = alias_events(self.log)
         for event in (first, second):
             for key in ("run_id", "run_attempt", "ray", "cache", "age_s", "declared_bytes",
@@ -813,7 +836,7 @@ class AliasDiagnosticTests(unittest.TestCase):
                         with self.assertRaises(release.UnexpectedHTTPStatus) as failure:
                             reader.read("/index.html", 308)
                         self.assertIs(failure.exception.__context__, second)
-                self.wait.assert_called_once_with(5)
+                self.wait.assert_called_once_with(10)
                 self.assertEqual(self.send.call_count, 2)
                 self.assertFalse(reader.retry_available)
 

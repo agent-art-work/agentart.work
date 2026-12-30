@@ -133,13 +133,21 @@ Assets outside the fixed checks need separate verification when relevant.
 
 Review the list and timing before approving Preview. For N additional files,
 budget 9 + N Preview reads, 9 immutable Production reads and 9 + N canonical
-reads. Each immutable deployment gets at most one extra GET, shared between
+reads. Each immutable host has a ten-second settling period that includes
+the deployment snapshot read. Check the active project after this wait.
+
+Each immutable deployment gets at most one extra GET, shared between
 `/index.html` and `/index.html?ops_m72_off=1`. Only a 404 from Cloudflare
-with a valid CF-Ray qualifies. Wait five seconds, repeat the same GET and
-require it to finish within 18 seconds of the first 404. The socket timeout
-is at most 12 seconds. All response checks still apply. A second 404 stops
-that stage. Canonical checks never retry. Budget up to two extra GETs across
-Preview and Production and check each job's 15-minute timeout.
+with a valid CF-Ray qualifies. On immutable Production, wait ten seconds
+before repeating the clean `/index.html` GET. Wait five seconds for the
+query variant and for either Preview alias. Repeat the exact request.
+
+The retry must finish within 18 seconds of the first 404, including the
+wait. Each socket timeout is capped at 12 seconds or the time remaining,
+whichever is shorter. The ten-second wait leaves at most eight seconds.
+All response checks still apply. A second 404 stops that stage. Canonical
+checks never retry. Budget up to two extra GETs across Preview and
+Production and check each job's 15-minute timeout.
 
 Build-only and standalone Preview dispatches can supply the same two inputs
 to exercise the comparison. Without them, the build skips the comparison

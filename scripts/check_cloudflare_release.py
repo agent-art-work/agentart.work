@@ -34,6 +34,7 @@ FIXED_PAGES = {"index.html", "create/index.html", "404.html", "agent-index.json"
 REQUEST_TIMEOUT = 12
 IMMUTABLE_HOST_SETTLE_SECONDS = 10
 IMMUTABLE_ALIAS_RETRY_DELAY = 5
+PRODUCTION_CLEAN_ALIAS_RETRY_DELAY = 10
 IMMUTABLE_ALIAS_RETRY_WINDOW = 18
 HOME_ALIASES = {"/index.html": "clean", "/index.html?ops_m72_off=1": "query"}
 ALIAS_HEADERS = {
@@ -362,6 +363,9 @@ class HomeAliasReadiness:
                 raise
             self.retry_available = False
             deadline = monotonic() + IMMUTABLE_ALIAS_RETRY_WINDOW
+            delay = (PRODUCTION_CLEAN_ALIAS_RETRY_DELAY
+                     if self.stage == "production-immutable" and route == "/index.html"
+                     else IMMUTABLE_ALIAS_RETRY_DELAY)
             target = "Preview" if self.stage == "preview-immutable" else "Production"
             at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
             first = _observe(self._event, error, route, started, "retry", at)
@@ -369,8 +373,8 @@ class HomeAliasReadiness:
             retry_started = False
             try:
                 print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
-                      f"{target} Home alias once after {IMMUTABLE_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
-                sleep(IMMUTABLE_ALIAS_RETRY_DELAY)
+                      f"{target} Home alias once after {delay}s.", file=sys.stderr)
+                sleep(delay)
                 started = _observe(perf_counter_ns)
                 remaining = deadline - monotonic()
                 require(remaining > 0, f"{target} Home alias retry deadline exceeded for {url}")

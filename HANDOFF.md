@@ -15,10 +15,16 @@ on Preview, then `/index.html?ops_m72_off=1` returned 404. A later read
 from another Cloudflare edge returned the exact OFF Home page. Production
 was skipped and #44 remains live.
 
-Next, review the [bounded alias retry](delivery/cloudflare-pages/RELEASE.md#changed-page-checks)
-in a build-only PR against #47's 137-file OFF artifact. Preview shares one
-retry across both Home aliases, just as immutable Production does. The
-ten-second wait, strict response checks and single canonical reads remain.
+[PR #48](https://github.com/agent-art-work/agentart.work/actions/runs/52748134460)
+passed all 14 Preview checks without retrying. The new Production hostname
+returned 404 on `/index.html` about 11 and 16 seconds after upload. Both
+responses came from Atlanta. Verification stopped before the canonical
+checks. The native return to #44 and both recovery checks passed.
+
+Next, review the [later retry](delivery/cloudflare-pages/RELEASE.md#changed-page-checks)
+in a build-only PR against #48's 137-file OFF manifest. Only the clean
+immutable Production alias gets a longer wait after a qualifying 404.
+The cause and time to recovery remain unknown.
 
 **December 29, 2026 · Local alpha.6 website preview.** [Create](docs/CREATE.md)
 and [brief v6](site/create-agent.json) link to both published alpha.6

@@ -24,7 +24,8 @@ records the October 2026 release. See the [current handoff](HANDOFF.md#current-p
 for the latest verified deployment and the release procedure.
 
 [Make a work with your Agent](docs/CREATE.md) starts with Porch Light and links
-to the macOS and Linux Artwork SDK alpha.5 prereleases for fresh Works.
+to the macOS and Linux alpha.6 downloads for fresh Works. Each adds the
+keep-or-decline companion and keeps the alpha.5 SDK package and lock.
 [Existing Works](docs/CREATE.md#verify-an-existing-work) keep their original tools. [Ask your Agent](docs/ASK_YOUR_AGENT.md) uses the separate
 Reading SDK `0.1.5-alpha.2`.
 
@@ -81,7 +82,7 @@ Repository visibility is public. No reuse license has been selected. See the
 | [Works](docs/WORKS.md) | A showroom for THOUGHT and other works, with artist attribution and links to their owning sites. |
 | Blog | One dated article feed at `/blog/`, retaining the slogan “Articles, studies and working notes on Agent Art.” |
 | [Protocol](docs/PROTOCOL.md) | Public overview of the developing infrastructure; specifications, SDK and implementation stay with `agent-art-protocol`. |
-| [Make a work with your Agent](docs/CREATE.md) | Porch Light, Artwork SDK alpha.5 for macOS and Linux, and verification for earlier releases. |
+| [Make a work with your Agent](docs/CREATE.md) | Porch Light, alpha.6 downloads for macOS and Linux, and verification for earlier releases. |
 | [Ask your Agent](docs/ASK_YOUR_AGENT.md) | The Protocol reading component and how visitors take public context into their chosen Agent. |
 | [Research guidance](GUIDANCE.md) | Optional research guidance inherited from Lab; not a website or publication workflow. |
 | [Research notes](research/README.md) | Sources, what they suggest, and where transfer is unsupported. |

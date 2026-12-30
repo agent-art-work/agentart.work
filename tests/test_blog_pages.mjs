@@ -693,20 +693,35 @@ const artworkProtocolRepository = 'https://github.com/agent-art-work/agent-art-p
 // Keeping them paired catches a valid Linux archive accidentally placed under macOS.
 const artworkPlatforms = [
   {
-    id: 'macos-arm64', tag: 'artwork-macos-alpha.5', commit: 'aac88862f69dfb0bd2e2e44ec8297be7821326c5',
+    id: 'macos-arm64', tag: 'artwork-macos-alpha.6', commit: '892a880cf1c31dca1190f9ead484fa10a486dba1',
+    pkg: '@agent-art/artwork-sdk@0.0.0-alpha.5.macos.1',
+    bytes: '154,729', sha256: '49cb816d59d7192696c90fb8f82db34089c732c06a8063f8a000cd947a8312ea',
+    limits: /writable private directory on a local macOS arm64 volume.*macOS offers no planned transfer/,
+  },
+  {
+    id: 'linux-arm64', tag: 'artwork-linux-alpha.6', commit: 'fbacfe4f2ae26eefdb23871f875bae8594189251',
+    pkg: '@agent-art/artwork-sdk@0.0.0-alpha.5.linux.1',
+    bytes: '162,509', sha256: 'e2825420f6f0163e98d2a30a9c866811c4cefab705d6d52f8e79c445ddeb1f6e',
+    limits: /Ubuntu 24\.04\.5 LTS arm64 and a non-root writer on private guest-local ext4.*same host, mount and UID.*lost disk or cross-host recovery/,
+  },
+];
+
+const alpha5Platforms = [
+  {
+    id: 'macos-alpha5', tag: 'artwork-macos-alpha.5', commit: 'aac88862f69dfb0bd2e2e44ec8297be7821326c5',
     pkg: '@agent-art/artwork-sdk@0.0.0-alpha.5.macos.1',
     bytes: '150,465', sha256: '9bf1fc4b20d6000140140aa1d49b39375449bbe2588dc842197f382eeda92908',
     limits: /writable private directory on a local macOS arm64 volume.*macOS offers no planned transfer/,
   },
   {
-    id: 'linux-arm64', tag: 'artwork-linux-alpha.5', commit: '9bf81022e9a200be1a036b64213fe61f9896edb0',
+    id: 'linux-alpha5', tag: 'artwork-linux-alpha.5', commit: '9bf81022e9a200be1a036b64213fe61f9896edb0',
     pkg: '@agent-art/artwork-sdk@0.0.0-alpha.5.linux.1',
     bytes: '158,384', sha256: '9bde3c9d6d57cdb5527f971d09a5a653504ced44200ad5fc0e99ac138f4a121f',
     limits: /Ubuntu 24\.04\.5 LTS arm64 and a non-root writer on private guest-local ext4.*same host, mount and UID.*lost disk or cross-host recovery/,
   },
 ];
 
-const historicalArtworkPlatforms = [
+const alpha4Platforms = [
   {
     id: 'macos-alpha4', tag: 'artwork-macos-alpha.4', commit: 'cfc3c1bd59b163ddff73900c93eeb33a606899a6',
     pkg: '@agent-art/artwork-sdk@0.0.0-alpha.4.macos.2',
@@ -721,13 +736,16 @@ const historicalArtworkPlatforms = [
   },
 ];
 
-for (const platform of [...artworkPlatforms, ...historicalArtworkPlatforms]) {
+for (const platform of [...artworkPlatforms, ...alpha5Platforms, ...alpha4Platforms]) {
   test(`${platform.tag} keeps its download, integrated package and qualified cohort together`, () => {
     const body = artworkSection(read('_site/create/index.html'), platform.id);
     const bodyText = text(body);
-    const guides = artworkPlatforms.includes(platform)
-      ? ['INSTALL.md', 'CREATE.md', 'RELEASE-NOTES.md', 'HISTORY.md', 'QUALIFICATION.json']
-      : ['INSTALL.md', 'GUIDE.md', 'QUALIFICATION.json'];
+    const guides = alpha4Platforms.includes(platform)
+      ? ['INSTALL.md', 'GUIDE.md', 'QUALIFICATION.json']
+      : ['INSTALL.md', 'CREATE.md', 'RELEASE-NOTES.md', 'HISTORY.md', 'QUALIFICATION.json'];
+    if (artworkPlatforms.includes(platform)) {
+      guides.push('CREATE.md#keep-the-line-or-decline', 'CREATE.md#before-handing-the-work-back');
+    }
     const expected = [
       `${artworkProtocolRepository}/releases/tag/${platform.tag}`,
       `${artworkProtocolRepository}/releases/download/${platform.tag}/agent-art-${platform.tag}.tar.gz`,
@@ -751,7 +769,7 @@ test('Porch Light leads the current release and earlier links remain available',
     .filter(href => href.startsWith(artworkProtocolRepository) && /artwork-/.test(href));
   assert.ok(artworkLinks.length > 10);
   assert.ok(artworkLinks.every(href => !/\/(?:main|latest)(?:\/|$)/.test(href)));
-  assert.ok(artworkLinks.every(href => /artwork-(?:macos|linux)-alpha\.[345]/.test(href)));
+  assert.ok(artworkLinks.every(href => /artwork-(?:macos|linux)-alpha\.[3456]/.test(href)));
   for (const platform of ['macos', 'linux']) {
     const tag = `artwork-${platform}-alpha.3`;
     assert.ok(artworkLinks.includes(`${artworkProtocolRepository}/releases/tag/${tag}`));
@@ -762,7 +780,7 @@ test('Porch Light leads the current release and earlier links remain available',
   assert.ok(page.indexOf('id="start-with-porch-light"') > 0);
   assert.ok(page.indexOf('id="start-with-porch-light"') < page.indexOf('id="choose-your-platform"'));
   const porch = text(artworkSection(page, 'start-with-porch-light'));
-  assert.match(porch, /alpha\.5 is for fresh Works only/i);
+  assert.match(porch, /alpha\.6 download is for fresh Works only/i);
   assert.match(porch, /same scripted Gesture.*\/gestures.*G3 copy in memory.*no submission Receipt/);
   assert.match(porch, /\/participation\/owner.*same G3 Act at the same address.*separate submission Receipt/);
   assert.match(porch, /reopens.*\/participation.*private v2 Receipt.*binding to the Act.*removes the Work/);
@@ -776,7 +794,7 @@ test('Porch Light leads the current release and earlier links remain available',
   assert.match(existing, /original owner.*platform lock.*verifier.*native v1 Receipt.*alpha\.4.*mixed store.*both historical views/);
   const draft = text(artworkSection(page, 'if-you-already-use-draft-1'));
   assert.match(draft, /@agent-art\/artwork-sdk\/draft1\/account.*\/collect.*\/local-inspection/);
-  assert.match(draft, /Installing alpha\.4 did not migrate records.*Alpha\.5 omits.*package root.*\/owner.*\/mcp/);
+  assert.match(draft, /Installing alpha\.4 did not migrate records.*alpha\.5 SDK omits.*package root.*\/owner.*\/mcp/);
   assert.match(body, /Each retains its own published alpha\.2 packages and lock/);
   assert.match(body, /not a new package version or stable Protocol standard/);
   assert.match(body, /prepared-unpublished.*later publication/);
@@ -791,7 +809,7 @@ test('the three public imports and two decoded size budgets stay separate', () =
     '@agent-art/artwork-sdk/participation',
     '@agent-art/artwork-sdk/participation/owner',
   ]);
-  assert.match(text(section), /G3 format and Act addresses are unchanged.*controls, requests and Receipts now use v2/);
+  assert.match(text(section), /G3 format and Act addresses are unchanged.*controls, requests and Receipts use v2/);
   assert.match(text(section), /Portable G3 160,000 bytes 524,288 bytes Native participation 65,536 bytes 131,072 bytes/);
 });
 
@@ -803,7 +821,7 @@ test('Stated intention and Two-Work reuse distinguish reflection, reuse, import 
   assert.match(examples, /Permission to reuse.*permission to import.*reader access are separate.*source note grants no access/);
   assert.match(examples, /scripted choices.*offline.*no Agent calls/);
   const walkthroughLinks = elements(page, 'a').map(link => link.attrs.href);
-  for (const { tag, commit } of historicalArtworkPlatforms) {
+  for (const { tag, commit } of alpha4Platforms) {
     assert.ok(walkthroughLinks.includes(`${artworkProtocolRepository}/blob/${commit}/releases/${tag}/TWO-WORK.md`));
   }
   assert.ok(walkthroughLinks.includes(`${artworkProtocolRepository}/blob/ccbd3568400e028aecb400a890c02aa3246fce9d/releases/artwork-macos-alpha.3/TWO-WORK.md`));
@@ -812,7 +830,7 @@ test('Stated intention and Two-Work reuse distinguish reflection, reuse, import 
   assert.match(protocol, /Porch Light.*Stated intention and Two-Work reuse.*scripted.*offline/);
   assert.match(protocol, /matching archive and lock.*npm offline.*no npm registry release/);
   assert.match(protocol, /Reuse, import and reader access each need their own permission/);
-  assert.match(protocol, /alpha\.5 is for fresh Works only.*cannot open or upgrade Draft 1, native v1 or mixed stores/);
+  assert.match(protocol, /alpha\.6 download is for fresh Works only.*cannot open or upgrade Draft 1, native v1 or mixed stores/);
 });
 
 test('the public knowledge export carries the exact current platform instructions and hashes', () => {
@@ -822,7 +840,7 @@ test('the public knowledge export carries the exact current platform instruction
     assert.ok(descriptor, `missing ${id}`);
     const envelope = JSON.parse(read(`_site/documents/${id}.json`));
     if (id === 'docs-agent-art-work') {
-      assert.match(envelope.content.replace(/\s+/g, ' '), /fresh Work.*macOS or Linux Artwork SDK alpha\.5 bundle/);
+      assert.match(envelope.content.replace(/\s+/g, ' '), /fresh Work.*macOS or Linux alpha\.6 download.*alpha\.5 SDK and lock/);
     } else {
       for (const { tag } of artworkPlatforms) assert.ok(envelope.content.includes(tag), `${id} omits ${tag}`);
     }
@@ -845,13 +863,19 @@ test('the builder checks distinguish the choice from the wall text in Create and
   assert.match(checks, /timeout, cancellation, missing answer or unusable reply produces no Act/);
   assert.match(checks, /Show visitors just the line.*bundle private.*original line and the exact reply/);
   assert.match(checks, /full Act address separately.*expected address.*check the form before.*payload/);
-  assert.match(checks, /inspect originals.*share a copy.*find the original operation before sending/);
+  assert.match(checks, /Porch Light companion.*scripted visits in memory/);
+  const revision = text(artworkSection(page, 'change-the-line-and-try-again'));
+  assert.match(revision, /public text.*sdk_node artist\/keep-or-refuse\.mjs.*At dawn, a single footprint/);
+  assert.match(revision, /new Work revision.*original stays.*discards its records on exit.*terminal private/);
+  assert.match(revision, /checklist.*inspect originals.*share a copy.*no submission Receipt/);
+  assert.match(revision, /cannot invite a participant, withdraw access or recover a lost reply.*find the original operation before sending/);
   const source = JSON.parse(read('_site/documents/docs-create.json')).content;
   assert.equal(source, read('docs/CREATE.md'));
-  assert.doesNotMatch(source, /keep-or-refuse|artwork-(?:macos|linux)-alpha\.6/i);
+  assert.match(text(page), /alpha\.6 names the download.*alpha\.5 SDK package and lock byte for byte/i);
+  assert.match(text(read('_site/protocol/index.html')), /Porch Light companion.*material Act.*refusal Act.*No usable reply means no Act.*no submission Receipt/);
 });
 
-test('Create’s desktop handoff and fallback use the visible alpha.5 installation guides', () => {
+test('Create’s desktop handoff and fallback use the visible alpha.6 installation guides', () => {
   const page = read('_site/create/index.html');
   const adapterPath = elements(page, 'script').map(script => script.attrs.src)
     .find(src => /\/agent-art-create\.[a-f0-9]{64}\.mjs$/.test(src ?? ''));
@@ -867,11 +891,13 @@ test('Create’s desktop handoff and fallback use the visible alpha.5 installati
   assert.match(invitation, /two choices look alike.*reader with permission.*tell apart/);
   assert.match(invitation, /one edit.*rehearse again.*visitor’s view separately.*private evidence/);
   assert.match(invitation, /scripted.*originals live.*survives closing.*invite a real participant/);
-  assert.match(invitation, /possible Porch Light rehearsal.*wall always reads.*keep.*material Act.*decline.*refusal Act/);
+  assert.match(invitation, /scripted Porch Light companion.*in memory.*no submission Receipt.*same line stays on the wall.*keep.*material Act.*decline.*refusal Act/);
   assert.match(invitation, /absent or unusable reply makes no Act.*form at the expected full Act address/);
   assert.match(invitation, /permissions before sharing.*submission reply.*original operation before retrying/);
-  assert.match(invitation, /Protocol is optional/);
-  assert.equal(work.version, '5');
+  assert.match(invitation, /Revise the line.*handback checklist/);
+  assert.match(invitation, /Protocol is optional.*alpha\.6 downloads.*alpha\.5 SDK and lock/);
+  assert.doesNotMatch(invitation, /artwork-(?:macos|linux)-alpha\.5/);
+  assert.equal(work.version, '6');
   assert.equal(invitation, JSON.parse(read('site/create-agent.json')).invitation.join('\n\n'));
   assert.match(invitation, /fresh Works only.*original tools.*archive and lock.*offline with scripts disabled/);
   assert.match(invitation, /does not authorize installing or running SDKs.*Agent or model calls.*publishing or deploying/);
@@ -897,6 +923,8 @@ for (const [version, adapterHash, workHash] of [
     '95d7982a185310adfdee6af36c9eac5ee9d7e59f9f619e7ea43f2fd8b5f1f983'],
   ['alpha.4', '5bb5a1132d4d1b49da843e1b086a80e854bb130aecd307c74ecb6a6b48acae98',
     'a25a7cd3bd210194c458148321872e66f8a4b1f4db3e4c634749cac03948ccd3'],
+  ['alpha.5 brief v5', 'f0ab48fdf7e57c4443dd1ecf70f2523b639b9192111c00a0b606c2f77f50e98a',
+    'e49f59d3c5fa9f0576c4cd3629065f851f859f0561b956aec36b09cc66e01cd8'],
   ['alpha.5 brief v4', '8427dfe731d36f8bc5d1264f05dc30eaaf110d79aafd37fb689193ee2dec592d',
     '777bc14aaa0ad71137bacb59f75253c9a9ff0e53781e97e1d7b573b3534596e6'],
 ]) {

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 import sys
-from time import monotonic, sleep
+from time import monotonic, perf_counter_ns, sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -34,6 +34,11 @@ FIXED_PAGES = {"index.html", "create/index.html", "404.html", "agent-index.json"
 REQUEST_TIMEOUT = 12
 PRODUCTION_ALIAS_RETRY_DELAY = 5
 PRODUCTION_ALIAS_RETRY_WINDOW = 18
+HOME_ALIASES = {"/index.html": "clean", "/index.html?ops_m72_off=1": "query"}
+ALIAS_HEADERS = {
+    "server", "cf-ray", "cf-cache-status", "age", "content-length", "content-type",
+    "cache-control", "cdn-cache-control", "cloudflare-cdn-cache-control",
+}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -225,35 +230,166 @@ def preflight_release(target, branch, expected_production):
     return active
 
 
+def _observe(operation, *args):
+    """Best effort only for new diagnostics. Never wrap a release check or its clocks."""
+    try:
+        return operation(*args)
+    except Exception:
+        return None
+
+
+def _alias_headers(error, url):
+    # request() closes the unexpected HTTPError before raising from None.
+    # Only consult the immediate matching context. Never read the stream.
+    cause = error.__context__
+    if not isinstance(cause, HTTPError) or cause.code != 404 or cause.url != url:
+        return {}
+    headers = cause.headers
+    items = headers.raw_items() if hasattr(headers, "raw_items") else headers.items()
+    fields = {}
+    for index, (name, value) in enumerate(items):
+        if index >= 100:
+            return {}
+        if len(name) > 64 or not name.isascii() or name.lower() not in ALIAS_HEADERS:
+            continue
+        key = name.lower()
+        if (key in fields or not isinstance(value, str) or len(value) > 256
+                or not value.isascii() or not value.isprintable() or not value.strip()):
+            fields[key] = None
+        else:
+            fields[key] = value
+    return fields
+
+
+def _no_store(value):
+    # Only classify simple, unambiguous directives, including numeric max-age.
+    directives = [part.strip().lower() for part in (value or "").split(",")]
+    if any(not re.fullmatch(r"[a-z0-9_-]+(?:=[a-z0-9._-]+)?", part)
+           or part.startswith("no-store=") for part in directives):
+        return None
+    if len({part.split("=")[0] for part in directives}) != len(directives):
+        return None
+    return "no-store" in directives
+
+
+def _decimal(value, limit):
+    if value and len(value) <= limit and value.isascii() and value.isdecimal():
+        return int(value)
+    return None
+
+
+def _alias_signals(headers):
+    server = (headers.get("server") or "").lower()
+    if not re.fullmatch(r"[a-z0-9._-]+(?:/[a-z0-9._-]+)?", server):
+        server = None
+    ray = headers.get("cf-ray") or ""
+    cache = (headers.get("cf-cache-status") or "").upper()
+    media, *params = (headers.get("content-type") or "").lower().split(";")
+    media_class = None
+    if (re.fullmatch(r"[a-z0-9.+_-]+/[a-z0-9.+_-]+", media.strip())
+            and all(re.fullmatch(r"[a-z0-9_-]+=[a-z0-9._-]+", p.strip()) for p in params)):
+        media_class = {"text/html": "html", "text/plain": "plain",
+                       "application/json": "json"}.get(media.strip(), "other")
+    return {
+        "server": "other" if server and server != "cloudflare" else server,
+        "ray": ray if server == "cloudflare" and re.fullmatch(r"[0-9a-fA-F]{16,32}-[A-Z]{3}", ray) else None,
+        "cache": cache if cache in {"HIT", "MISS", "EXPIRED", "STALE", "BYPASS", "REVALIDATED",
+                                    "UPDATING", "DYNAMIC"} else None,
+        "age_s": _decimal(headers.get("age"), 10),
+        "declared_bytes": _decimal(headers.get("content-length"), 10),
+        "no_store": _no_store(headers.get("cache-control")),
+        "cdn_no_store": _no_store(headers.get("cdn-cache-control")),
+        "cf_cdn_no_store": _no_store(headers.get("cloudflare-cdn-cache-control")),
+        "media": media_class,
+    }
+
+
+def _write_alias_event(event, retry_started):
+    if event is None:
+        return
+    payload = json.dumps(dict(event, retry_started=retry_started), ensure_ascii=True, separators=(",", ":"))
+    line = f"HOME_ALIAS_404_V1 {payload}\n"
+    if len(line) <= 1024 and payload.isascii() and payload.isprintable():
+        sys.stderr.write(line)
+
+
 class HomeAliasReadiness:
     """Share one extra immutable Production read between both Home aliases."""
 
-    def __init__(self, origin, retry_404):
+    def __init__(self, origin, retry_404, *, deployment_id=None, stage=None):
         self.origin = origin
+        self.deployment_id = deployment_id
+        self.stage = stage
+        self.retry_enabled = retry_404
         self.retry_available = retry_404
+
+    def _event(self, error, route, started, decision, at=None):
+        end = _observe(perf_counter_ns)
+        elapsed = (end - started) // 1_000_000 if end is not None and started is not None else None
+        at = at or _observe(lambda: datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
+        headers = _observe(_alias_headers, error, self.origin + route) or {}
+        return {
+            "run_id": _decimal(os.environ.get("GITHUB_RUN_ID"), 20),
+            "run_attempt": _decimal(os.environ.get("GITHUB_RUN_ATTEMPT"), 20),
+            "deployment": self.deployment_id if UUID.fullmatch(self.deployment_id or "") else None,
+            "stage": self.stage if self.stage in {
+                "preview-immutable", "production-immutable", "production-canonical"} else None,
+            "method": "GET", "route": HOME_ALIASES[route],
+            "expected": 308 if route == "/index.html" else 200, "status": 404,
+            "attempt": 2 if decision == "terminal" else 1, "decision": decision,
+            "observed_at": at,
+            "elapsed_ms": elapsed if elapsed is not None and 0 <= elapsed <= 999_999_999 else None,
+            **_alias_signals(headers),
+        }
 
     def read(self, route, expected_status):
         url = self.origin + route
+        if route not in HOME_ALIASES:
+            return request(url, expected_status)
+        started = _observe(perf_counter_ns)
         try:
             return request(url, expected_status)
         except UnexpectedHTTPStatus as error:
-            if (not self.retry_available or route not in ("/index.html", "/index.html?ops_m72_off=1")
-                    or error.status != 404 or not error.cloudflare_ray):
+            if error.status != 404:
+                raise
+            if not self.retry_available or not error.cloudflare_ray:
+                decision = "unqualified"
+                if not self.retry_available:
+                    decision = "spent" if self.retry_enabled else "disabled"
+                event = _observe(self._event, error, route, started, decision)
+                _observe(_write_alias_event, event, False)
                 raise
             self.retry_available = False
             deadline = monotonic() + PRODUCTION_ALIAS_RETRY_WINDOW
             at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-            print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
-                  f"Production Home alias once after {PRODUCTION_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
-            sleep(PRODUCTION_ALIAS_RETRY_DELAY)
-            remaining = deadline - monotonic()
-            require(remaining > 0, f"Production Home alias retry deadline exceeded for {url}")
-            result = request(url, expected_status, timeout=min(REQUEST_TIMEOUT, remaining))
-            require(monotonic() <= deadline, f"Production Home alias retry deadline exceeded for {url}")
-            return result
+            first = _observe(self._event, error, route, started, "retry", at)
+            second = None
+            retry_started = False
+            try:
+                print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
+                      f"Production Home alias once after {PRODUCTION_ALIAS_RETRY_DELAY}s.", file=sys.stderr)
+                sleep(PRODUCTION_ALIAS_RETRY_DELAY)
+                started = _observe(perf_counter_ns)
+                remaining = deadline - monotonic()
+                require(remaining > 0, f"Production Home alias retry deadline exceeded for {url}")
+                retry_started = True
+                try:
+                    result = request(url, expected_status, timeout=min(REQUEST_TIMEOUT, remaining))
+                except UnexpectedHTTPStatus as retry_error:
+                    if retry_error.status == 404:
+                        second = _observe(self._event, retry_error, route, started, "terminal")
+                    raise
+                require(monotonic() <= deadline, f"Production Home alias retry deadline exceeded for {url}")
+                return result
+            finally:
+                # Keep new stderr writes outside the retry acceptance window.
+                _observe(_write_alias_event, first, retry_started)
+                if second is not None:
+                    _observe(_write_alias_event, second, retry_started)
 
 
-def check_served(origin, files, production, *, retry_alias_404=False, extra_pages=()):
+def check_served(origin, files, production, *, retry_alias_404=False, extra_pages=(),
+                 deployment_id=None, stage=None):
     routes = {
         "/": ("index.html", 200), "/?ops_m72_off=1": ("index.html", 200),
         "/index.html?ops_m72_off=1": ("index.html", 200),
@@ -277,7 +413,8 @@ def check_served(origin, files, production, *, retry_alias_404=False, extra_page
     routes.update({f"/{name}": (name, 200) for name in sorted(current)})
     if extra_pages:
         routes.update(checked_routes(extra_pages, files))
-    readiness = HomeAliasReadiness(origin, retry_alias_404 and not production)
+    readiness = HomeAliasReadiness(origin, retry_alias_404 and not production,
+                                   deployment_id=deployment_id, stage=stage)
     headers, _ = readiness.read("/index.html", 308)
     require(headers.get("Location") == "/" and headers.get("CF-Ray")
             and headers.get("CDN-Cache-Control", "").lower() == "no-store",
@@ -337,10 +474,13 @@ def verify_deployment(args, files, extra_pages=()):
     print(f"{args.target.title()} deployment: {origin} (`{args.deployment_id}`)")
     print(f"Source: `{args.commit}` · manifest: `{args.manifest_sha256}`")
     if args.target == "production":
-        check_served(origin, files, production=False, retry_alias_404=True)
-        check_served(SITE, files, production=True, extra_pages=extra_pages)
+        check_served(origin, files, production=False, retry_alias_404=True,
+                     deployment_id=args.deployment_id, stage="production-immutable")
+        check_served(SITE, files, production=True, extra_pages=extra_pages,
+                     deployment_id=args.deployment_id, stage="production-canonical")
     else:
-        check_served(origin, files, production=False, extra_pages=extra_pages)
+        check_served(origin, files, production=False, extra_pages=extra_pages,
+                     deployment_id=args.deployment_id, stage="preview-immutable")
 
 
 def main():

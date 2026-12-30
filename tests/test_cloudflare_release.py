@@ -299,8 +299,8 @@ class CloudflareReleaseTests(unittest.TestCase):
                             call(release.SITE, files, production=True, extra_pages=pages,
                                  deployment_id=deployment_id, stage="production-canonical")]
             else:
-                expected = [call(self.fixture_origin, files, production=False, extra_pages=pages,
-                                 deployment_id=deployment_id, stage="preview-immutable")]
+                expected = [call(self.fixture_origin, files, production=False, retry_alias_404=True,
+                                 extra_pages=pages, deployment_id=deployment_id, stage="preview-immutable")]
             self.assertEqual(check.call_args_list, expected)
 
     def test_slow_snapshot_needs_no_delay_and_project_drift_still_blocks_served_checks(self):
@@ -475,7 +475,13 @@ class CloudflareReleaseTests(unittest.TestCase):
             self.assertEqual(read.call_count, 2)
             self.assertEqual(len(alias_events(log)), 1)
 
-    def test_query_alias_retry_requires_exact_response_and_shares_single_read(self):
+    def test_preview_query_alias_retry_requires_exact_response_and_shares_single_read(self):
+        args = SimpleNamespace(
+            target="preview", branch="ci-12-1", deployment_environment="preview",
+            prior_production=self.prior_id, deployment_id="abcdabcd-0000-4000-8000-000000000002",
+            deployment_url=self.fixture_origin, commit="fixture", manifest_sha256="fixture",
+        )
+        deployed = self.snapshot(args.deployment_id, args.target, args.branch)
         clean = "/index.html"
         query = clean + "?ops_m72_off=1"
         home = release.OFF_CONFIG + b'{"countryEligible":false}'
@@ -525,14 +531,17 @@ class CloudflareReleaseTests(unittest.TestCase):
                 return common, by_route[route]
 
             with (self.subTest(scenario=scenario), patch.object(release, "request", side_effect=respond) as read,
+                  patch.object(release, "pages_api", side_effect=[deployed, self.project]),
+                  patch.object(release, "monotonic", side_effect=[0, 10, 11, 16, 17]),
                   patch.object(release, "sleep") as wait, redirect_stderr(StringIO()) as log):
                 if expected_error:
                     with self.assertRaisesRegex(ValueError, expected_error):
-                        release.check_served(self.fixture_origin, inventory, production=False, retry_alias_404=True)
+                        release.verify_deployment(args, inventory)
                 else:
-                    release.check_served(self.fixture_origin, inventory, production=False, retry_alias_404=True)
+                    release.verify_deployment(args, inventory)
                     self.assertEqual(read.call_count, 10)
                 wait.assert_called_once_with(5)
+                self.assertEqual(log.getvalue().count("retrying the immutable Preview"), 1)
                 self.assertEqual(visits.count(query), expected_alias_reads)
                 expected = [("query", 1, "retry", True)]
                 if scenario == "persistent":
@@ -543,6 +552,8 @@ class CloudflareReleaseTests(unittest.TestCase):
                 self.assertEqual([(e["route"], e["attempt"], e["decision"], e["retry_started"])
                                   for e in events], expected)
                 for event in events:
+                    self.assertEqual(event["stage"], "preview-immutable")
+                    self.assertEqual(event["deployment"], args.deployment_id)
                     self.assertEqual(event["expected"], 200 if event["route"] == "query" else 308)
                     self.assertIsNone(event["ray"])  # Synthetic exception has no HTTPError context.
 
@@ -565,7 +576,7 @@ class AliasDiagnosticTests(unittest.TestCase):
 
     def reader(self, stage="production-immutable"):
         origin = release.SITE if stage == "production-canonical" else self.origin
-        return release.HomeAliasReadiness(origin, stage == "production-immutable",
+        return release.HomeAliasReadiness(origin, stage in {"production-immutable", "preview-immutable"},
                                           stage=stage, deployment_id=self.deployment)
 
     def unexpected(self, headers, *, status=404, route="/index.html", origin=None):
@@ -575,15 +586,15 @@ class AliasDiagnosticTests(unittest.TestCase):
         self.addCleanup(stream.close.assert_called_once)
         return HTTPError((origin or self.origin) + route, status, "fixture", headers, stream)
 
-    def test_preview_and_canonical_404_never_retry_even_with_valid_provenance(self):
-        for stage in ("preview-immutable", "production-canonical"):
+    def test_canonical_aliases_never_retry_even_with_valid_provenance(self):
+        for route, status in (("/index.html", 308), ("/index.html?ops_m72_off=1", 200)):
             for headers in ({}, self.edge):
-                reader = self.reader(stage)
-                self.send.side_effect = [self.unexpected(headers, origin=reader.origin)]
-                with self.subTest(stage=stage, headers=headers), self.assertRaisesRegex(ValueError, "HTTP 404"):
-                    reader.read("/index.html", 308)
+                reader = self.reader("production-canonical")
+                self.send.side_effect = [self.unexpected(headers, origin=reader.origin, route=route)]
+                with self.subTest(route=route, headers=headers), self.assertRaisesRegex(ValueError, "HTTP 404"):
+                    reader.read(route, status)
                 event = alias_events(self.log)[-1]
-                self.assertEqual(event["stage"], stage)
+                self.assertEqual(event["stage"], "production-canonical")
                 self.assertEqual(event["decision"], "disabled")
                 self.assertEqual(event["ray"], headers.get("CF-Ray"))
                 self.assertIsNone(event["age_s"])
@@ -670,6 +681,23 @@ class AliasDiagnosticTests(unittest.TestCase):
             if attempts == 2:
                 self.assertEqual(self.send.call_args.kwargs, {"timeout": 12})
 
+    def test_preview_query_retry_rejects_late_success(self):
+        route = "/index.html?ops_m72_off=1"
+        response = BytesIO(b"home")
+        response.status = 200
+        response.headers = self.edge
+        self.send.side_effect = [self.unexpected(self.edge, route=route), response]
+        with (patch.object(release, "monotonic", side_effect=[100, 107, 118.001]),
+              self.assertRaisesRegex(ValueError, "Preview Home alias retry deadline exceeded")):
+            self.reader("preview-immutable").read(route, 200)
+        self.wait.assert_called_once_with(5)
+        self.assertEqual([(c.args[0].full_url, c.kwargs["timeout"]) for c in self.send.call_args_list],
+                         [(self.origin + route, 12), (self.origin + route, 11)])
+        event, = alias_events(self.log)
+        self.assertEqual((event["stage"], event["route"], event["decision"]),
+                         ("preview-immutable", "query", "retry"))
+        self.assertTrue(event["retry_started"])
+
     def test_ineligible_404_other_routes_statuses_and_transport_failures(self):
         for headers in ({"Server": "cloudflare"}, {**self.edge, "CF-Ray": "invalid"},
                         {**self.edge, "Server": "other"}):
@@ -754,8 +782,8 @@ class AliasDiagnosticTests(unittest.TestCase):
     def test_foreign_context_and_missing_fields_do_not_fabricate_evidence(self):
         for route in ("/", "/index.html?other=1"):
             with self.subTest(route=route), self.assertRaisesRegex(ValueError, "HTTP 404"):
-                self.send.side_effect = [self.unexpected(self.edge, route=route)]
-                self.reader("preview-immutable").read("/index.html", 308)
+                self.send.side_effect = [self.unexpected(self.edge, route=route, origin=release.SITE)]
+                self.reader("production-canonical").read("/index.html", 308)
         for event in alias_events(self.log):
             self.assertIsNone(event["server"])
             self.assertIsNone(event["ray"])
@@ -789,7 +817,7 @@ class AliasDiagnosticTests(unittest.TestCase):
                 self.assertEqual(self.send.call_count, 2)
                 self.assertFalse(reader.retry_available)
 
-    def test_observation_clock_loss_and_oversized_output_do_not_retry_preview(self):
+    def test_observation_faults_do_not_retry_unattributed_preview_404(self):
         self.send.side_effect = [self.unexpected({}), self.unexpected({})]
         with (patch.object(release, "perf_counter_ns", side_effect=OSError),
               patch.object(release, "datetime") as utc, self.assertRaises(release.UnexpectedHTTPStatus)):
@@ -799,6 +827,7 @@ class AliasDiagnosticTests(unittest.TestCase):
               self.assertRaises(release.UnexpectedHTTPStatus)):
             self.reader("preview-immutable").read("/index.html", 308)
         event, = alias_events(self.log)
+        self.assertEqual(event["decision"], "unqualified")
         self.assertIsNone(event["observed_at"])
         self.assertIsNone(event["elapsed_ms"])
         self.assertEqual(self.send.call_count, 2)

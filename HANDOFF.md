@@ -2,8 +2,24 @@
 
 ## Current position
 
-**December 30, 2026 · Website maintenance.** Keep collection OFF and
-deployments on hold. Two 404s on the immutable Production URL for
+**December 31, 2026 · Website maintenance.** Keep collection OFF and
+deployments on hold. [The PR #49 release](https://github.com/agent-art-work/agentart.work/actions/runs/52756968956)
+passed all 14 Preview checks after its one retry on `/index.html?ops_m72_off=1`.
+On immutable Production, `/index.html` returned 308 and `/` passed, then
+`/?ops_m72_off=1` returned 404 about 11.56 seconds after upload. That route
+had no retry or readiness diagnostic. The native return to #44 and both
+recovery reads passed. One later normal-TLS GET of the retained immutable
+URL via NRT returned exact Home bytes, HTTP 200, CDN no-store and OFF. The
+original 404 headers were not captured. Its cause and retry eligibility
+remain unknown.
+
+The local verifier now includes only that literal root query in the existing
+[shared retry allowance](delivery/cloudflare-pages/RELEASE.md#changed-page-checks).
+Offline replay confirmed the strict response checks and the shared limit.
+Next, run both build checks in a build-only PR and compare every output
+file with the 137-file OFF manifest from #49.
+
+**December 30, 2026 · Earlier readiness checks.** Two 404s on the immutable Production URL for
 `/index.html` led to [rolling back #45](https://github.com/agent-art-work/agentart.work/actions/runs/52676701501)
 to #44. [The #46 run](https://github.com/agent-art-work/agentart.work/actions/runs/52727447202)
 stopped at the same path on Preview. Both URLs later returned the required
@@ -20,11 +36,6 @@ passed all 14 Preview checks without retrying. The new Production hostname
 returned 404 on `/index.html` about 11 and 16 seconds after upload. Both
 responses came from Atlanta. Verification stopped before the canonical
 checks. The native return to #44 and both recovery checks passed.
-
-Next, review the [later retry](delivery/cloudflare-pages/RELEASE.md#changed-page-checks)
-in a build-only PR against #48's 137-file OFF manifest. Only the clean
-immutable Production alias gets a longer wait after a qualifying 404.
-The cause and time to recovery remain unknown.
 
 **December 29, 2026 · Local alpha.6 website preview.** [Create](docs/CREATE.md)
 and [brief v6](site/create-agent.json) link to both published alpha.6

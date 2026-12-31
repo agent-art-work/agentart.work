@@ -136,11 +136,20 @@ budget 9 + N Preview reads, 9 immutable Production reads and 9 + N canonical
 reads. Each immutable host has a ten-second settling period that includes
 the deployment snapshot read. Check the active project after this wait.
 
-Each immutable deployment gets at most one extra GET, shared between
-`/index.html` and `/index.html?ops_m72_off=1`. Only a 404 from Cloudflare
-with a valid CF-Ray qualifies. On immutable Production, wait ten seconds
-before repeating the clean `/index.html` GET. Wait five seconds for the
-query variant and for either Preview alias. Repeat the exact request.
+Each immutable deployment gets at most one extra GET, shared across these
+three literal routes. Only a Cloudflare 404 with a valid CF-Ray qualifies.
+Repeat the exact GET. Plain `/`, any other query variant and all other
+routes are ineligible.
+
+| Route | Expected HTTP | `HOME_ALIAS_404_V1` label | Preview wait | Immutable Production wait |
+| --- | --- | --- | --- | --- |
+| `/index.html` | 308 | `clean` | 5s | 10s |
+| `/index.html?ops_m72_off=1` | 200 | `query` | 5s | 5s |
+| `/?ops_m72_off=1` | 200 | `root-query` | 5s | 10s |
+
+The ten-second wait aims to sample later than the second Production 404
+in #48. The recovery interval is unknown. Diagnostic events use fixed
+route labels and distinguish a scheduled retry from one that started.
 
 The retry must finish within 18 seconds of the first 404, including the
 wait. Each socket timeout is capped at 12 seconds or the time remaining,

@@ -34,9 +34,14 @@ FIXED_PAGES = {"index.html", "create/index.html", "404.html", "agent-index.json"
 REQUEST_TIMEOUT = 12
 IMMUTABLE_HOST_SETTLE_SECONDS = 10
 IMMUTABLE_ALIAS_RETRY_DELAY = 5
-PRODUCTION_CLEAN_ALIAS_RETRY_DELAY = 10
+PRODUCTION_LATE_HOME_RETRY_DELAY = 10
 IMMUTABLE_ALIAS_RETRY_WINDOW = 18
-HOME_ALIASES = {"/index.html": "clean", "/index.html?ops_m72_off=1": "query"}
+HOME_ROOT_QUERY = "/?ops_m72_off=1"
+HOME_ALIASES = {
+    "/index.html": "clean",
+    "/index.html?ops_m72_off=1": "query",
+    HOME_ROOT_QUERY: "root-query",
+}
 ALIAS_HEADERS = {
     "server", "cf-ray", "cf-cache-status", "age", "content-length", "content-type",
     "cache-control", "cdn-cache-control", "cloudflare-cdn-cache-control",
@@ -316,7 +321,7 @@ def _write_alias_event(event, retry_started):
 
 
 class HomeAliasReadiness:
-    """Share one extra read between both Home aliases on each immutable deployment."""
+    """Share one extra read across the three eligible immutable Home routes."""
 
     def __init__(self, origin, retry_404, *, deployment_id=None, stage=None):
         self.origin = origin
@@ -363,8 +368,8 @@ class HomeAliasReadiness:
                 raise
             self.retry_available = False
             deadline = monotonic() + IMMUTABLE_ALIAS_RETRY_WINDOW
-            delay = (PRODUCTION_CLEAN_ALIAS_RETRY_DELAY
-                     if self.stage == "production-immutable" and route == "/index.html"
+            delay = (PRODUCTION_LATE_HOME_RETRY_DELAY
+                     if self.stage == "production-immutable" and route in ("/index.html", HOME_ROOT_QUERY)
                      else IMMUTABLE_ALIAS_RETRY_DELAY)
             target = "Preview" if self.stage == "preview-immutable" else "Production"
             at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
@@ -372,7 +377,7 @@ class HomeAliasReadiness:
             second = None
             retry_started = False
             try:
-                print(f"{at} {error} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
+                print(f"{at} HTTP 404 on {HOME_ALIASES[route]} (CF-Ray {error.cloudflare_ray}); retrying the immutable "
                       f"{target} Home alias once after {delay}s.", file=sys.stderr)
                 sleep(delay)
                 started = _observe(perf_counter_ns)
@@ -397,7 +402,7 @@ class HomeAliasReadiness:
 def check_served(origin, files, production, *, retry_alias_404=False, extra_pages=(),
                  deployment_id=None, stage=None):
     routes = {
-        "/": ("index.html", 200), "/?ops_m72_off=1": ("index.html", 200),
+        "/": ("index.html", 200), HOME_ROOT_QUERY: ("index.html", 200),
         "/index.html?ops_m72_off=1": ("index.html", 200),
         "/create/": ("create/index.html", 200), "/agent-index.json": ("agent-index.json", 200),
         "/agentart-ci-missing/": ("404.html", 404),
@@ -472,7 +477,7 @@ def verify_deployment(args, files, extra_pages=()):
             and args.deployment_environment.lower() == args.target, "Unexpected deployment receipt")
     origin = f"https://{args.deployment_id[:8]}.{PAGES_HOST}"
     require(args.deployment_url.rstrip("/") == origin, "Expected an immutable Pages URL")
-    # New Pages hosts have returned 404 on /index.html just after upload.
+    # New Pages hosts have returned 404 on fixed Home reads just after upload.
     # Count snapshot time and check the active project after the wait.
     not_before = monotonic() + IMMUTABLE_HOST_SETTLE_SECONDS
     verify_snapshot(pages_api(f"/deployments/{args.deployment_id}"),
